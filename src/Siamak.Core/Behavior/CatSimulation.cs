@@ -1,23 +1,24 @@
 using Siamak.Core.Rig;
 using Siamak.Core.Scene;
+using static Siamak.Core.Rig.Easing;
 
 namespace Siamak.Core.Behavior;
 
 public enum MouseButton { Left, Right, Middle }
 
 /// <summary>
-/// Everything that moves, advanced once per frame: idle life (F2) plus reactions to the user's keyboard
-/// and mouse (F3). Input arrives through <see cref="KeyDown"/>, <see cref="KeyUp"/>, <see cref="MouseMoved"/>,
-/// <see cref="MouseButtonChanged"/> and <see cref="Wheel"/>.
+/// Everything that moves, advanced once per frame: idle life (F2), reactions to the user's keyboard
+/// and mouse (F3) and the cat's behaviour and expressions (F4, design.md §11).
 /// PRIVACY: only which key is down is kept, and only until it is released; nothing is recorded.
 /// </summary>
 public sealed class CatSimulation
 {
-    private const double TypingLook = 1.3;      // seconds the cat keeps looking at the keyboard
-    private const double PawRestDelay = 1.3;    // seconds after a key before the paw goes back to rest
-    private const double MinLit = 0.08;         // a key stays lit at least this long, even for very fast taps
-    private const double MouseRecent = 1.5;     // the paw goes to the mouse if it moved this recently…
+    private const double TypingLook = 1.3;        // seconds the cat keeps looking at the keyboard
+    private const double PawRestDelay = 1.3;      // seconds after a key before the paw goes back to rest
+    private const double MinLit = 0.08;           // a key stays lit at least this long, even for very fast taps
+    private const double MouseRecent = 1.5;       // the paw goes to the mouse if it moved this recently…
     private const double TypingBlocksMouse = 1.4; // …and that paw hasn't typed this recently
+    private const double PointerRecent = 3;       // eyes follow the pointer if it moved this recently
 
     private readonly IdleLife _idle;
     private readonly Random _rng;
@@ -25,18 +26,25 @@ public sealed class CatSimulation
     private readonly Dictionary<string, double> _litSince = [];
     private readonly List<KeyBubble> _bubbles = [];
 
-    private double _lastKey = -99, _lastMove = -99, _lastWheel = -99, _lastKeyX = 240;
-    private double _mouseX, _mouseY, _prevMouseX, _prevMouseY;
+    private double _lastKey = -99, _lastMove = -99, _lastClick = -99, _lastWheel = -99, _lastKeyX = 240;
+    private double _mouseX, _mouseY, _prevMouseX, _prevMouseY, _vx, _vy;
     private bool _mouseKnown, _mouseDown;
     private MouseButton _mouseButton;
-    private double _vx, _vy;
 
-    public CatSimulation(int? seed = null)
+    // behaviour state (design.md §11.2)
+    private double _hunt, _curious, _curSide = 1, _nearSince = -1, _nextSlow, _pet, _daydream, _blepUntil = -1;
+    private double _slowAfterPetAt = -1;
+    private CatAction? _action;
+
+    public CatSimulation(int? seed = null, BehaviorTimings? timings = null)
     {
         _rng = seed is null ? new Random() : new Random(seed.Value);
         _idle = new IdleLife(_rng);
+        Timings = timings ?? BehaviorTimings.Default;
         WhiskerPhases = Enumerable.Range(0, 6).Select(_ => _rng.NextDouble() * 6).ToArray();
     }
+
+    public BehaviorTimings Timings { get; set; }
 
     public CatRig Rig { get; } = new();
 
@@ -46,48 +54,51 @@ public sealed class CatSimulation
     /// <summary>The viewer's right paw (the cat's left paw).</summary>
     public Paw PawR { get; } = new(SceneLayout.RestR);
 
-    /// <summary>Keys currently lit on the mini keyboard.</summary>
     public HashSet<string> LitKeys { get; } = [];
-
     public IReadOnlyList<KeyBubble> Bubbles => _bubbles;
 
     public double Time { get; private set; }
-    public bool Sleeping { get; set; }
+    public bool Sleeping { get; private set; }
+
+    /// <summary>Daydreaming amount 0..1 (no input for a while).</summary>
+    public double Daydream => _daydream;
 
     /// <summary>A password field has focus or privacy mode is on: paws over the eyes, nothing shown.</summary>
     public bool Privacy { get; set; }
 
     public bool BubblesEnabled { get; set; } = true;
 
-    /// <summary>True while the cat's paw is on the mini mouse.</summary>
+    /// <summary>The user is holding the mouse on the cat's head.</summary>
+    public bool Petting { get; private set; }
+
     public bool MouseMode { get; private set; }
-
-    /// <summary>Small offset of the mini mouse following the real pointer's speed.</summary>
     public Vec MouseOffset { get; private set; }
-
-    /// <summary>The mini mouse's lit button while clicking, if any.</summary>
     public MouseButton? MouseButtonLit { get; private set; }
-
     public bool WheelLit => Time - _lastWheel < 0.25;
+
+    /// <summary>The pointer in scene units, if known.</summary>
+    public Vec? Pointer { get; set; }
 
     public double OpenNow { get; private set; } = 1;
     public double Breath { get; private set; }
     public double TailPhase { get; private set; }
     public double[] WhiskerPhases { get; }
+    public ActionKind? CurrentAction => _action?.Kind;
 
     // ------------------------------------------------------------------ input
 
     public void KeyDown(string? keyId, string? label)
     {
         _lastKey = Time;
+        Wake();
         if (Privacy || keyId is null || KeyboardLayout.Find(keyId) is not { } key) return;
         if (!_held.Add(keyId)) return; // auto-repeat
 
         LitKeys.Add(keyId);
         _litSince[keyId] = Time;
 
-        // The paw on that half of the keyboard presses it. If that paw is holding another key
-        // (e.g. Ctrl), the other paw takes this one, so combos use both paws.
+        // The paw on that half presses it; if that paw is holding another key (e.g. Ctrl),
+        // the other paw takes this one, so combos use both paws.
         var paw = key.Cx < KeyboardLayout.CenterX ? PawL : PawR;
         var other = paw == PawL ? PawR : PawL;
         if (paw.Held && !other.Held) paw = other;
@@ -128,14 +139,41 @@ public sealed class CatSimulation
     {
         _mouseDown = down;
         _mouseButton = button;
-        if (down) _lastMove = Time;
+        if (!down) return;
+        _lastMove = _lastClick = Time;
+        Wake();
     }
 
     public void Wheel()
     {
-        _lastWheel = Time;
-        _lastMove = Time;
+        _lastWheel = _lastMove = Time;
+        Wake();
     }
+
+    /// <summary>The user pressed on the cat's head (and may drag along it).</summary>
+    public void StartPetting() { Petting = true; Wake(); }
+
+    public void EndPetting()
+    {
+        if (!Petting) return;
+        Petting = false;
+        _slowAfterPetAt = Time + 0.5;
+    }
+
+    public void Boop() { Wake(); Start(ActionKind.Boop); }
+
+    public void Meow() { Wake(); Start(ActionKind.Meow); }
+
+    public void FallAsleep() => Start(ActionKind.Yawn, () => Sleeping = true);
+
+    private void Wake()
+    {
+        if (!Sleeping) return;
+        Sleeping = false;
+        Start(ActionKind.Wake);
+    }
+
+    private void Start(ActionKind kind, Action? done = null) => _action = new CatAction(kind, Time, done);
 
     // ------------------------------------------------------------------ frame
 
@@ -145,28 +183,72 @@ public sealed class CatSimulation
         Time += dt;
 
         UpdatePointerSpeed(dt);
+        if (Sleeping && Time - _lastMove < 0.1 && Math.Sqrt(_vx * _vx + _vy * _vy) > 200) Wake();
         if (Privacy) ClearKeyboard();
         ExpireLitKeys();
         _bubbles.RemoveAll(b => Time - b.Start >= KeyBubble.Lifetime);
+        if (_slowAfterPetAt > 0 && Time >= _slowAfterPetAt) { _slowAfterPetAt = -1; Start(ActionKind.SlowBlink); }
 
-        var t = Targets();
+        var t = Targets(dt);
         Rig.Step(t, dt, Time);
         var blink = _idle.Tick(Time, Rig, Sleeping);
 
         var p = Rig.Current;
-        OpenNow = Easing.Clamp(p.Open * (1 - blink), 0, 1.1);
+        OpenNow = Clamp(p.Open * (1 - blink), 0, 1.1);
         TailPhase += dt * p.TailSpeed;
         Breath = Math.Sin(Time * 2 * Math.PI / (Sleeping ? 4.8 : 3.4));
 
         UpdatePaws(dt);
     }
 
-    private CatParams Targets()
+    private CatParams Targets(double dt)
     {
         var t = new CatParams();
-        (t.LookX, t.LookY) = _idle.Glance;
+        var recent = Time - _lastMove < PointerRecent;
+        var typing = !Privacy && Time - _lastKey < TypingLook;
+        var idle = Time - Math.Max(_lastMove, Math.Max(_lastKey, _lastClick));
 
-        if (!Privacy && Time - _lastKey < TypingLook)
+        double dx = 0, dy = 0, dist = double.MaxValue;
+        if (Pointer is { } ptr)
+        {
+            dx = ptr.X - 240;
+            dy = ptr.Y - 150;
+            dist = Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        // idle → daydream → yawn → sleep
+        if (!Sleeping && _action is null && !Privacy && idle > Timings.SleepAfter) FallAsleep();
+        var dd = !Sleeping && idle > Timings.DaydreamAfter ? Math.Min(1, (idle - Timings.DaydreamAfter) / 1.5) : 0;
+        _daydream = dd;
+
+        // hunting: fast pointer
+        var speed = Math.Sqrt(_vx * _vx + _vy * _vy);
+        var hunt = recent ? Clamp((speed - 700) / 1400) : 0;
+        _hunt += (hunt - _hunt) * (1 - Math.Exp(-dt * (hunt > _hunt ? 8 : 1.2)));
+
+        // curious: pointer resting close by
+        var resting = recent && Time - _lastMove > 0.8 && dist < 230 && !typing && !Petting;
+        _curious += ((resting ? 1 : 0) - _curious) * (1 - Math.Exp(-dt * 3));
+        if (dx != 0) _curSide = dx > 0 ? 1 : -1;
+        if (resting)
+        {
+            if (_nearSince < 0) _nearSince = Time;
+            if (Time - _nearSince > 3.5 && Time > _nextSlow && _action is null)
+            {
+                Start(ActionKind.SlowBlink);
+                _nextSlow = Time + 6 + _rng.NextDouble() * 4;
+            }
+        }
+        else _nearSince = -1;
+
+        _pet += ((Petting ? 1 : 0) - _pet) * (1 - Math.Exp(-dt * (Petting ? 5 : 1.6)));
+        var petDx = Clamp(dx / 7, -12, 12);
+
+        // where to look
+        if (recent && Pointer is not null) { t.LookX = dx / (Math.Abs(dx) + 150); t.LookY = dy / (Math.Abs(dy) + 150); }
+        else (t.LookX, t.LookY) = _idle.Glance;
+
+        if (typing)
         {
             t.LookX = (_lastKeyX - 240) / 150;
             t.LookY = 0.9;
@@ -176,8 +258,72 @@ public sealed class CatSimulation
             t.Smile = 0.25;
         }
 
+        // hunting
+        t.Pupil = Lerp(t.Pupil, 1, _hunt);
+        t.EarL = Lerp(t.EarL, -9, _hunt);
+        t.EarR = Lerp(t.EarR, -9, _hunt);
+        t.Whisk = Lerp(t.Whisk, 0.9, _hunt);
+        t.TailA = Lerp(t.TailA, 0.05, _hunt);
+        t.TailSpeed = Lerp(t.TailSpeed, 5, _hunt);
+        t.Open = Lerp(1, 1.08, _hunt);
+
+        if (recent && dist < 130) t.Pupil = Math.Max(t.Pupil, 0.7);
+
+        if (_curious > 0.01)
+        {
+            var k = _curious;
+            t.Tilt = Lerp(t.Tilt, 11 * _curSide, k);
+            t.EarL = Lerp(t.EarL, _curSide > 0 ? -10 : 6, k);
+            t.EarR = Lerp(t.EarR, _curSide > 0 ? 6 : -10, k);
+            t.Pupil = Lerp(t.Pupil, 0.6, k);
+            t.Whisk = Lerp(t.Whisk, 0.5, k);
+        }
+
+        if (dd > 0)
+        {
+            t.LookX = Lerp(t.LookX, 0, dd);
+            t.LookY = Lerp(t.LookY, -0.08, dd);
+            t.Pupil = Lerp(t.Pupil, 0.55, dd);
+            t.EarL = Lerp(t.EarL, 7, dd);
+            t.EarR = Lerp(t.EarR, 5, dd);
+            t.Open = Lerp(t.Open, 0.82, dd);
+            t.Smile = Lerp(t.Smile, 0.3, dd);
+            if (Time > _blepUntil && _rng.NextDouble() < dt * 0.05) _blepUntil = Time + 2.5;
+            t.Blep = Time < _blepUntil ? 1 : 0;
+        }
+
+        if (_pet > 0.01)
+        {
+            var k = _pet;
+            t.Open = Lerp(t.Open, 0.13, k);
+            t.Squint = Lerp(t.Squint, 0.95, k);
+            t.EarL = Lerp(t.EarL, 24, k);
+            t.EarR = Lerp(t.EarR, 24, k);
+            t.Flat = Lerp(1, 0.8, k);
+            t.Tilt = Lerp(t.Tilt, petDx, k);
+            t.Hx = petDx * 0.35 * k;
+            t.Smile = Lerp(t.Smile, 1, k);
+            t.Purr = k;
+            t.Blush = k;
+            t.TailA = Lerp(t.TailA, 0.035, k);
+            t.TailSpeed = Lerp(t.TailSpeed, 0.7, k);
+            t.LookX *= 1 - k;
+            t.LookY *= 1 - k;
+            t.Whisk = Lerp(t.Whisk, -0.6, k);
+        }
+
+        if (Sleeping)
+        {
+            t.Open = 0; t.Squint = 0.25; t.Hy = 11; t.Tilt = 8; t.EarL = t.EarR = 18; t.Flat = 0.85;
+            t.TailA = 0.01; t.TailSpeed = 0.4; t.Pupil = 0.3; t.Zzz = 1; t.Smile = 0.15;
+            t.LookX = 0; t.LookY = 0.3; t.Whisk = -0.7;
+        }
+
         if (Privacy)
         {
+            if (_action is { Kind: not ActionKind.SlowBlink }) _action = null;
+            Sleeping = false;
+            t.Zzz = 0;
             t.Cover = 1;
             t.EarL = t.EarR = 14;
             t.Flat = 0.86;
@@ -193,6 +339,17 @@ public sealed class CatSimulation
             t.Open = 0;
             t.Squint = 0.25;
         }
+
+        if (_action is { } a)
+        {
+            var progress = (Time - a.Start) / a.Duration;
+            if (progress >= 1)
+            {
+                _action = null;
+                a.Done?.Invoke();
+            }
+            else a.Apply(t, progress);
+        }
         return t;
     }
 
@@ -200,8 +357,8 @@ public sealed class CatSimulation
     {
         if (_mouseKnown)
         {
-            _vx = Easing.Lerp(_vx, (_mouseX - _prevMouseX) / dt, 0.3);
-            _vy = Easing.Lerp(_vy, (_mouseY - _prevMouseY) / dt, 0.3);
+            _vx = Lerp(_vx, (_mouseX - _prevMouseX) / dt, 0.3);
+            _vy = Lerp(_vy, (_mouseY - _prevMouseY) / dt, 0.3);
             _prevMouseX = _mouseX;
             _prevMouseY = _mouseY;
         }
@@ -211,15 +368,13 @@ public sealed class CatSimulation
 
     private void UpdatePaws(double dt)
     {
-        // One paw on the mouse, the other free to type (T3.4.4): the mouse paw leaves only when it types.
-        MouseMode = !Privacy && Time - _lastMove < MouseRecent && Time - PawL.LastUsed > TypingBlocksMouse;
+        // One paw on the mouse, the other free to type: the mouse paw leaves only when it types.
+        MouseMode = !Privacy && !Petting && Time - _lastMove < MouseRecent && Time - PawL.LastUsed > TypingBlocksMouse;
         MouseOffset = MouseMode ? new Vec(Math.Clamp(_vx * 0.004, -4, 4), Math.Clamp(_vy * 0.004, -3, 3)) : new Vec(0, 0);
         MouseButtonLit = MouseMode && _mouseDown ? _mouseButton : null;
 
         foreach (var paw in new[] { PawL, PawR })
-        {
             if (!paw.Held && Time - paw.LastUsed > PawRestDelay) paw.GoRest();
-        }
         if (MouseMode && !PawL.Held)
         {
             PawL.TargetX = SceneLayout.MousePalm.X + MouseOffset.X;
