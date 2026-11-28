@@ -29,12 +29,21 @@ public partial class App : Application
     private (Coat Coat, KeyboardLook Look)? _appliedLook;
     private DispatcherTimer? _topmostTimer;
     private SystemWatcher? _system;
+    private bool? _autoStartApplied;
 
     /// <summary>Local error log: %AppData%\Siamak\logs\siamak.log</summary>
     public static FileLog Log { get; } = new(AppPaths.LogDir);
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // build helper: "Siamak.exe --export-icon <path>" writes the app icon and exits
+        if (e.Args is ["--export-icon", var iconPath])
+        {
+            AppIconExporter.WriteIco(iconPath);
+            Shutdown();
+            return;
+        }
+
         _single = new SingleInstance(MutexName);
         if (!_single.IsFirst)
         {
@@ -60,7 +69,10 @@ public partial class App : Application
         Log.Info("Siamak started");
         MenuTheme.Apply(Resources);
 
+        var firstRun = !System.IO.File.Exists(SettingsStore.DefaultPath);
         _settings = new SettingsService(SettingsStore.DefaultPath);
+        // the installer may have switched on "start with Windows" before the first run
+        if (firstRun) _settings.Current.StartWithWindows = AutoStart.IsEnabled();
         _input = new GlobalInputHook();
         _passwords = new PasswordWatcher();
         _cat = new CatWindow(_state);
@@ -126,6 +138,7 @@ public partial class App : Application
         sim.BubblesEnabled = s.KeyBubbles;
         sim.Timings = new BehaviorTimings(s.DaydreamAfter, s.SleepAfter);
         _cat.PlayEnabled = s.Play;
+        if (s.StartWithWindows != _autoStartApplied) { AutoStart.Set(s.StartWithWindows); _autoStartApplied = s.StartWithWindows; }
         _cat.SetSize(s.Size);
         _cat.SetShortcuts(Hotkey.Parse(s.LockShortcut)!.Value, Hotkey.Parse(s.PrivacyShortcut)!.Value);
 

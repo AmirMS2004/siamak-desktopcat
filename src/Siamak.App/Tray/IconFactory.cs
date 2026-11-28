@@ -1,11 +1,9 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
-using Siamak.App.Interop;
 using Siamak.App.Rendering;
-using Drawing = System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace Siamak.App.Tray;
 
@@ -17,7 +15,8 @@ internal static class IconFactory
 {
     /// <param name="locked">Adds a small padlock at the bottom-right.</param>
     /// <param name="privacy">Draws the eyes closed.</param>
-    public static Drawing.Icon CreateTrayIcon(bool locked = false, bool privacy = false, int size = 32)
+    /// <returns>An HICON; the caller destroys it.</returns>
+    public static IntPtr CreateTrayIcon(bool locked = false, bool privacy = false, int size = 32)
     {
         var colour = TaskbarIsLight() ? Brand.Night : Colors.White;
 
@@ -64,24 +63,13 @@ internal static class IconFactory
 
         var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
         bmp.Render(visual);
-        var png = new PngBitmapEncoder();
-        png.Frames.Add(BitmapFrame.Create(bmp));
-        using var ms = new MemoryStream();
-        png.Save(ms);
-        ms.Position = 0;
-
-        using var gdi = new Drawing.Bitmap(ms);
-        var handle = gdi.GetHicon();
-        try
-        {
-            using var temp = Drawing.Icon.FromHandle(handle);
-            return (Drawing.Icon)temp.Clone();
-        }
-        finally
-        {
-            NativeMethods.DestroyIcon(handle);
-        }
+        var dib = AppIconExporter.Dib(bmp);
+        return CreateIconFromResourceEx(dib, dib.Length, true, 0x00030000, size, size, 0);
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr CreateIconFromResourceEx(byte[] bits, int size, [MarshalAs(UnmanagedType.Bool)] bool icon,
+        int version, int width, int height, int flags);
 
     private static bool TaskbarIsLight()
     {

@@ -81,6 +81,7 @@ public partial class SettingsWindow : Window
         Play.IsChecked = s.Play;
         Bubbles.IsChecked = s.KeyBubbles;
         Sleep.IsChecked = s.Sleep;
+        StartWithWindows.IsChecked = s.StartWithWindows;
         DaydreamSlider.Value = s.DaydreamAfter;
         SleepSlider.Value = s.SleepAfter;
         DaydreamSlider.IsEnabled = SleepSlider.IsEnabled = s.Sleep;
@@ -262,6 +263,7 @@ public partial class SettingsWindow : Window
             else if (sender == Play) s.Play = on;
             else if (sender == Bubbles) s.KeyBubbles = on;
             else if (sender == Sleep) s.Sleep = on;
+            else if (sender == StartWithWindows) s.StartWithWindows = on;
             else if (sender == PrivacyMode) s.PrivacyMode = on;
             else if (sender == Locked) s.Locked = on;
             else if (sender == GreenScreen) s.GreenScreen = on;

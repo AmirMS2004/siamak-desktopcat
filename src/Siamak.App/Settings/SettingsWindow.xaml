@@ -164,6 +164,12 @@
                             </Border>
                             <Border Style="{StaticResource Set.Card}">
                                 <StackPanel>
+                                    <CheckBox x:Name="StartWithWindows" Style="{StaticResource Set.Switch}" Click="OnSwitchClick" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="اجرا با روشن شدن ویندوز" />
+                                            <TextBlock Text="سیامک بعد از ورود به ویندوز خودش روی دسکتاپ می‌نشیند" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
                                     <CheckBox x:Name="Sleep" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
                                         <StackPanel>
                                             <TextBlock Text="خیال‌بافی و خواب" />

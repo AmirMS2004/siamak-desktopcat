@@ -43,6 +43,7 @@ public sealed class AppSettings
     public bool Sleep { get; set; } = true;
     public bool Play { get; set; } = true;          // petting, boop, meow
     public bool KeyBubbles { get; set; } = true;
+    public bool StartWithWindows { get; set; }
     public double DaydreamAfter { get; set; } = 20;
     public double SleepAfter { get; set; } = 60;
 
