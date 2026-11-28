@@ -1,0 +1,28 @@
+# .NET / Visual Studio
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+*.userprefs
+.vs/
+*.rsuser
+TestResults/
+*.nupkg
+packages/
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local tool settings
+.claude/settings.local.json
+
+# Logs
+*.log
