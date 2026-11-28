@@ -1,0 +1,242 @@
+<Window x:Class="Siamak.App.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Siamak.App.Rendering"
+        Title="تنظیمات سیامک"
+        Width="800" Height="640"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        FlowDirection="RightToLeft"
+        FontFamily="{StaticResource MenuFont}" FontSize="13"
+        TextOptions.TextFormattingMode="Display">
+
+    <Border Margin="14" CornerRadius="14" Background="{DynamicResource Menu.Bg}"
+            BorderBrush="{DynamicResource Menu.Border}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="5" Direction="270" Opacity="0.3" />
+        </Border.Effect>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- side: title, live preview, navigation -->
+            <Border Background="{DynamicResource Set.Side}" CornerRadius="14,0,0,14" MouseLeftButtonDown="OnDragWindow">
+                <DockPanel Margin="16,18,16,16">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="تنظیمات" Style="{StaticResource Set.H1}" />
+                        <TextBlock Text="ظاهر، رفتار و حریم خصوصی سیامک" Style="{StaticResource Set.Hint}" Margin="0,2,0,12" />
+                        <Border Style="{StaticResource Set.Card}" Padding="6" Height="196">
+                            <r:CatView x:Name="Preview" IsHitTestVisible="False" FlowDirection="LeftToRight" />
+                        </Border>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Bottom" Style="{StaticResource Set.Secondary}" Content="بازگشت به پیش‌فرض‌ها" Click="OnResetClick" />
+                    <StackPanel Margin="0,6,0,0">
+                        <RadioButton x:Name="NavLooks" Style="{StaticResource Set.Nav}" Content="ظاهر" IsChecked="True" Checked="OnNav"
+                                     Tag="M 8 1.5 C 4 1.5 1.5 4.5 1.5 8 C 1.5 11.5 4 14.5 8 14.5 C 9.5 14.5 9.5 12.5 8.5 11.8 C 7.5 11 8 9.5 9.5 9.5 L 11.5 9.5 C 13.5 9.5 14.5 8.3 14.5 7 C 14.5 4 11.5 1.5 8 1.5 Z" />
+                        <RadioButton x:Name="NavBehavior" Style="{StaticResource Set.Nav}" Content="رفتار" Checked="OnNav"
+                                     Tag="M 4 3 L 2 1.5 M 12 3 L 14 1.5 M 2.5 9 C 2.5 5.5 5 3.5 8 3.5 C 11 3.5 13.5 5.5 13.5 9 C 13.5 12.5 11 14.5 8 14.5 C 5 14.5 2.5 12.5 2.5 9 Z M 6 8.5 L 6 9.5 M 10 8.5 L 10 9.5" />
+                        <RadioButton x:Name="NavPrivacy" Style="{StaticResource Set.Nav}" Content="حریم خصوصی" Checked="OnNav"
+                                     Tag="M 8 1.5 L 13.5 3.5 L 13.5 8 C 13.5 11.5 11 13.5 8 14.5 C 5 13.5 2.5 11.5 2.5 8 L 2.5 3.5 Z M 5.5 8 L 7.3 9.8 L 10.8 6.2" />
+                        <RadioButton x:Name="NavShortcuts" Style="{StaticResource Set.Nav}" Content="میان‌برها" Checked="OnNav"
+                                     Tag="M 1.5 4.5 L 14.5 4.5 L 14.5 12.5 L 1.5 12.5 Z M 4 7 L 5 7 M 7.5 7 L 8.5 7 M 11 7 L 12 7 M 5 10 L 11 10" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- content -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="48" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Background="Transparent" MouseLeftButtonDown="OnDragWindow">
+                    <TextBlock x:Name="PageTitle" Text="ظاهر" Style="{StaticResource Set.H2}" Margin="24,14,0,0" />
+                    <Button HorizontalAlignment="Right" Margin="0,0,12,0" Style="{StaticResource Set.IconButton}" Click="OnCloseClick" ToolTip="بستن">
+                        <Path Data="M 0 0 L 10 10 M 10 0 L 0 10" Stroke="{DynamicResource Menu.Subtle}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,24,20">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource Set.Scroll}" />
+                    </ScrollViewer.Resources>
+                    <Grid>
+                        <!-- ===== looks ===== -->
+                        <StackPanel x:Name="PageLooks">
+                            <TextBlock Text="رنگ مو" Style="{StaticResource Set.H2}" Margin="0,0,0,8" />
+                            <WrapPanel x:Name="CoatList" />
+
+                            <Border Style="{StaticResource Set.Card}" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="رنگ موی دلخواه" FontWeight="SemiBold" Foreground="{DynamicResource Menu.Text}" />
+                                    <TextBlock Text="الگو و رنگ‌ها را انتخاب کنید؛ پیش‌نمایش کنار صفحه همان لحظه عوض می‌شود." Style="{StaticResource Set.Hint}" Margin="0,2,0,10" />
+                                    <WrapPanel x:Name="PatternChips" />
+                                    <TextBlock Text="رنگ اصلی" Style="{StaticResource Set.Label}" Margin="0,8,0,6" />
+                                    <DockPanel>
+                                        <TextBox x:Name="BaseHex" DockPanel.Dock="Right" Width="86" VerticalAlignment="Top" Style="{StaticResource Set.Text}" FlowDirection="LeftToRight"
+                                                 LostFocus="OnHexCommit" KeyDown="OnHexKey" />
+                                        <WrapPanel x:Name="BaseSwatches" />
+                                    </DockPanel>
+                                    <TextBlock Text="رنگ لکه‌ها و نقش‌ها" Style="{StaticResource Set.Label}" Margin="0,10,0,6" />
+                                    <DockPanel>
+                                        <TextBox x:Name="MarkHex" DockPanel.Dock="Right" Width="86" VerticalAlignment="Top" Style="{StaticResource Set.Text}" FlowDirection="LeftToRight"
+                                                 LostFocus="OnHexCommit" KeyDown="OnHexKey" />
+                                        <WrapPanel x:Name="MarkSwatches" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <Button x:Name="SaveCoatButton" DockPanel.Dock="Right" Style="{StaticResource Set.Primary}" Content="ذخیره و انتخاب" Margin="8,0,0,0" Click="OnSaveCoatClick" />
+                                        <TextBox x:Name="CoatName" Style="{StaticResource Set.Text}" TextChanged="OnCoatNameChanged" />
+                                    </DockPanel>
+                                    <TextBlock Text="یک اسم برای این رنگ مو بنویسید." Style="{StaticResource Set.Hint}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="کیبورد و موس" Style="{StaticResource Set.H2}" />
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,4">
+                                        <TextBlock Text="بدنه" Width="110" Style="{StaticResource Set.Label}" />
+                                        <WrapPanel x:Name="CaseSwatches" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4">
+                                        <TextBlock Text="کلیدها" Width="110" Style="{StaticResource Set.Label}" />
+                                        <WrapPanel x:Name="KeysSwatches" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4">
+                                        <TextBlock Text="کلید فشرده" Width="110" Style="{StaticResource Set.Label}" />
+                                        <WrapPanel x:Name="HighlightSwatches" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4">
+                                        <TextBlock Text="موس" Width="110" Style="{StaticResource Set.Label}" />
+                                        <WrapPanel x:Name="MouseSwatches" />
+                                    </DockPanel>
+                                    <CheckBox x:Name="ShowLetters" Style="{StaticResource Set.Switch}" Content="حروف روی کلیدها" Click="OnSwitchClick" />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="اندازه و شفافیت" Style="{StaticResource Set.H2}" />
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="SizeValue" DockPanel.Dock="Right" Width="48" TextAlignment="Left" Style="{StaticResource Set.Label}" />
+                                        <TextBlock Text="اندازه" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <Slider x:Name="SizeSlider" Style="{StaticResource Set.Slider}" Minimum="0.6" Maximum="1.6" ValueChanged="OnSliderChanged" Margin="0,4,0,0" />
+                                    <DockPanel Margin="0,4,0,8">
+                                        <TextBlock Text="مینی" Style="{StaticResource Set.Hint}" />
+                                        <TextBlock Text="بزرگ" Style="{StaticResource Set.Hint}" HorizontalAlignment="Right" />
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="OpacityValue" DockPanel.Dock="Right" Width="48" TextAlignment="Left" Style="{StaticResource Set.Label}" />
+                                        <TextBlock Text="شفافیت" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <Slider x:Name="OpacitySlider" Style="{StaticResource Set.Slider}" Minimum="0.3" Maximum="1" ValueChanged="OnSliderChanged" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== behaviour ===== -->
+                        <StackPanel x:Name="PageBehavior" Visibility="Collapsed">
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <CheckBox x:Name="FollowMouse" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="چشم‌ها دنبال موس بروند" />
+                                            <TextBlock Text="نگاه، کج کردن سر و حالت شکار" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="Play" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="نوازش و بازی" />
+                                            <TextBlock Text="نگه داشتن موس روی سر، بوپ روی بینی، میو با دوبار کلیک" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="Bubbles" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="حباب کلیدها" />
+                                            <TextBlock Text="اسم کلیدی که می‌زنید در یک حباب بالا می‌آید" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <CheckBox x:Name="Sleep" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="خیال‌بافی و خواب" />
+                                            <TextBlock Text="وقتی کاری نمی‌کنید" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <TextBlock x:Name="DaydreamValue" DockPanel.Dock="Right" Width="70" TextAlignment="Left" Style="{StaticResource Set.Label}" />
+                                        <TextBlock Text="خیال‌بافی بعد از" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <Slider x:Name="DaydreamSlider" Style="{StaticResource Set.Slider}" Minimum="5" Maximum="300" ValueChanged="OnSliderChanged" Margin="0,4,0,0" />
+                                    <DockPanel Margin="0,12,0,0">
+                                        <TextBlock x:Name="SleepValue" DockPanel.Dock="Right" Width="70" TextAlignment="Left" Style="{StaticResource Set.Label}" />
+                                        <TextBlock Text="خواب بعد از" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <Slider x:Name="SleepSlider" Style="{StaticResource Set.Slider}" Minimum="15" Maximum="1800" ValueChanged="OnSliderChanged" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== privacy ===== -->
+                        <StackPanel x:Name="PagePrivacy" Visibility="Collapsed">
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <CheckBox x:Name="PrivacyMode" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="حالت حریم خصوصی" />
+                                            <TextBlock Text="برای اشتراک صفحه و استریم: فقط دست چپ یا راست، بدون اسم کلید" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="Locked" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="قفل" />
+                                            <TextBlock Text="همهٔ کلیک‌ها از روی سیامک به برنامهٔ زیرش برسند" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <TextBlock Text="سیامک با کلیدهای شما چه می‌کند" FontWeight="SemiBold" Foreground="{DynamicResource Menu.Text}" Margin="0,0,0,6" />
+                                    <TextBlock Style="{StaticResource Set.Hint}" Text="• فقط می‌فهمد کدام کلید پایین است و با رها کردنش فراموشش می‌کند." />
+                                    <TextBlock Style="{StaticResource Set.Hint}" Text="• هیچ کلید یا متنی در فایل یا لاگ نوشته نمی‌شود." />
+                                    <TextBlock Style="{StaticResource Set.Hint}" Text="• برنامه هیچ ارتباط اینترنتی ندارد." />
+                                    <TextBlock Style="{StaticResource Set.Hint}" Text="• در فیلدهای رمز عبور چشم‌هایش را با پنجه می‌پوشاند و هیچ کلیدی نشان نمی‌دهد." />
+                                    <TextBlock Style="{StaticResource Set.Hint}" Text="• وقتی پنهان است، شنیدن کیبورد و موس کامل قطع می‌شود." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== shortcuts ===== -->
+                        <StackPanel x:Name="PageShortcuts" Visibility="Collapsed">
+                            <TextBlock Text="روی کادر کلیک کنید و میان‌بر تازه را بزنید (باید Ctrl یا Alt یا Win داشته باشد)." Style="{StaticResource Set.Hint}" Margin="0,0,0,10" />
+                            <Border Style="{StaticResource Set.Card}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,4">
+                                        <TextBox x:Name="LockBox" DockPanel.Dock="Right" Width="170" Style="{StaticResource Set.Text}" IsReadOnly="True" FlowDirection="LeftToRight"
+                                                 TextAlignment="Center" Cursor="Hand" PreviewKeyDown="OnShortcutKey" GotKeyboardFocus="OnShortcutFocus" LostKeyboardFocus="OnShortcutBlur" />
+                                        <TextBlock Text="قفل" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="LockStatus" Style="{StaticResource Set.Hint}" Foreground="{DynamicResource Menu.Danger}" />
+                                    <DockPanel Margin="0,10,0,4">
+                                        <TextBox x:Name="PrivacyBox" DockPanel.Dock="Right" Width="170" Style="{StaticResource Set.Text}" IsReadOnly="True" FlowDirection="LeftToRight"
+                                                 TextAlignment="Center" Cursor="Hand" PreviewKeyDown="OnShortcutKey" GotKeyboardFocus="OnShortcutFocus" LostKeyboardFocus="OnShortcutBlur" />
+                                        <TextBlock Text="حالت حریم خصوصی" Style="{StaticResource Set.Label}" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="PrivacyStatus" Style="{StaticResource Set.Hint}" Foreground="{DynamicResource Menu.Danger}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

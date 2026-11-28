@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using Siamak.App.Interop;
 using Siamak.Core;
 using Siamak.Core.Behavior;
+using Siamak.Core.Settings;
 
 namespace Siamak.App;
 
@@ -17,18 +18,19 @@ namespace Siamak.App;
 /// </summary>
 public partial class CatWindow : Window
 {
-    private const int HotkeyLock = 1, HotkeyPrivacy = 2;
-    private const uint VK_L = 0x4C, VK_P = 0x50;
+    public const double BaseWidth = 200, BaseHeight = 208;
+    private const int HotkeyLock = 1, HotkeyPrivacy = 2, HotkeyProbe = 99;
 
     private readonly AppState _state;
     private IntPtr _hwnd;
+    private Hotkey? _lockKey, _privacyKey;
 
     internal CatWindow(AppState state)
     {
         _state = state;
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
-        Loaded += (_, _) => MoveToDefaultPlace();
+        Loaded += (_, _) => PlaceOnScreen();
         Closed += (_, _) => UnregisterHotkeys();
         Scene.MouseLeftButtonDown += OnSceneMouseLeftButtonDown;
         Scene.MouseLeftButtonUp += (_, _) => StopPetting();
@@ -45,10 +47,62 @@ public partial class CatWindow : Window
     /// <summary>Raised when the user right-clicks the cat.</summary>
     public event Action? MenuRequested;
 
+    /// <summary>Raised after the user dragged the cat somewhere else.</summary>
+    public event Action<double, double>? Moved;
+
+    /// <summary>Where to put the cat at start-up (saved position), if any.</summary>
+    public (double Left, double Top)? StartPosition { get; set; }
+
+    /// <summary>Petting, boop and meow; when off, any press on the cat drags it.</summary>
+    public bool PlayEnabled { get; set; } = true;
+
     public void ToggleVisibility()
     {
         if (IsVisible) Hide();
         else Show();
+    }
+
+    /// <summary>Resizes the cat (T6.3.3), keeping its bottom-right corner where it is.</summary>
+    public void SetSize(double scale)
+    {
+        double w = BaseWidth * scale, h = BaseHeight * scale;
+        if (Math.Abs(w - Width) < 0.5) return;
+        if (IsLoaded)
+        {
+            Left += Width - w;
+            Top += Height - h;
+        }
+        Width = w;
+        Height = h;
+        if (IsLoaded) KeepOnScreen();
+    }
+
+    /// <summary>Registers the two global shortcuts. Returns whether each one was free.</summary>
+    public (bool LockOk, bool PrivacyOk) SetShortcuts(Hotkey lockKey, Hotkey privacyKey)
+    {
+        _lockKey = lockKey;
+        _privacyKey = privacyKey;
+        if (_hwnd == IntPtr.Zero) return (true, true);
+        UnregisterHotkeys();
+        return (Register(HotkeyLock, lockKey), Register(HotkeyPrivacy, privacyKey));
+    }
+
+    /// <summary>Removes the shortcuts for a moment (while the settings window captures a new one).</summary>
+    public void SuspendShortcuts() => UnregisterHotkeys();
+
+    public void ResumeShortcuts()
+    {
+        if (_lockKey is { } l && _privacyKey is { } p) SetShortcuts(l, p);
+    }
+
+    /// <summary>True if <paramref name="key"/> is free to use (or already ours).</summary>
+    public bool IsShortcutAvailable(Hotkey key)
+    {
+        if (key == _lockKey || key == _privacyKey) return true;
+        if (_hwnd == IntPtr.Zero) return true;
+        var ok = NativeMethods.RegisterHotKey(_hwnd, HotkeyProbe, (uint)key.Modifiers | NativeMethods.MOD_NOREPEAT, (uint)key.VirtualKey);
+        if (ok) NativeMethods.UnregisterHotKey(_hwnd, HotkeyProbe);
+        return ok;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -58,8 +112,7 @@ public partial class CatWindow : Window
             add: NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_NOACTIVATE,
             remove: NativeMethods.WS_EX_APPWINDOW);
         HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
-        RegisterHotkey(HotkeyLock, VK_L, "Ctrl+Alt+L");
-        RegisterHotkey(HotkeyPrivacy, VK_P, "Ctrl+Alt+P");
+        if (_lockKey is { } l && _privacyKey is { } p) SetShortcuts(l, p);
         ApplyState();
     }
 
@@ -77,12 +130,12 @@ public partial class CatWindow : Window
         if (_state.Locked) StopPetting();
     }
 
-    private void RegisterHotkey(int id, uint vk, string name)
+    private bool Register(int id, Hotkey key)
     {
-        var mods = NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT;
-        if (!NativeMethods.RegisterHotKey(_hwnd, id, mods, vk))
-            App.Log.Error($"Shortcut {name} is already used by another app",
-                new Win32Exception(Marshal.GetLastWin32Error()));
+        var ok = NativeMethods.RegisterHotKey(_hwnd, id, (uint)key.Modifiers | NativeMethods.MOD_NOREPEAT, (uint)key.VirtualKey);
+        if (!ok)
+            App.Log.Error($"Shortcut {key} is already used by another app", new Win32Exception(Marshal.GetLastWin32Error()));
+        return ok;
     }
 
     private void UnregisterHotkeys()
@@ -103,20 +156,33 @@ public partial class CatWindow : Window
         return IntPtr.Zero;
     }
 
-    /// <summary>Bottom-right of the primary screen, sitting on top of the taskbar.</summary>
-    private void MoveToDefaultPlace()
+    /// <summary>The saved position if it is still on a screen, otherwise bottom-right on top of the taskbar.</summary>
+    private void PlaceOnScreen()
     {
+        var vs = VirtualScreen();
+        if (StartPosition is { } p &&
+            p.Left >= vs.X - ActualWidth / 2 && p.Left <= vs.Right - ActualWidth / 2 &&
+            p.Top >= vs.Y && p.Top <= vs.Bottom - ActualHeight / 2)
+        {
+            (Left, Top) = (p.Left, p.Top);
+            KeepOnScreen();
+            return;
+        }
         var wa = SystemParameters.WorkArea;
-        var (x, y) = Placement.BottomRight(new Area(wa.X, wa.Y, wa.Width, wa.Height), ActualWidth, ActualHeight);
-        Left = x;
-        Top = y;
+        (Left, Top) = Placement.BottomRight(new Area(wa.X, wa.Y, wa.Width, wa.Height), ActualWidth, ActualHeight);
     }
+
+    private void KeepOnScreen() => (Left, Top) = Placement.ClampInto(VirtualScreen(), Left, Top, Width, Height);
+
+    private static Area VirtualScreen() => new(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+        SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
 
     private void OnSceneMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         var sim = Scene.Simulation;
         var at = Scene.ToScene(e.GetPosition(Scene));
-        switch (CatHitTest.Classify(at.X, at.Y, sim.Rig.Current))
+        var part = PlayEnabled ? CatHitTest.Classify(at.X, at.Y, sim.Rig.Current) : CatPart.None;
+        switch (part)
         {
             case CatPart.Nose:
                 sim.Boop();
@@ -133,11 +199,10 @@ public partial class CatWindow : Window
                 return;
         }
 
-        // Drag the cat anywhere; keep it on the screen afterwards.
+        // Drag the cat anywhere; keep it on the screen afterwards and remember the spot.
         DragMove();
-        var vs = new Area(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
-                          SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-        (Left, Top) = Placement.ClampInto(vs, Left, Top, ActualWidth, ActualHeight);
+        KeepOnScreen();
+        Moved?.Invoke(Left, Top);
     }
 
     private void StopPetting()
@@ -146,5 +211,4 @@ public partial class CatWindow : Window
         Scene.Simulation.EndPetting();
         if (Scene.IsMouseCaptured) Scene.ReleaseMouseCapture();
     }
-
 }

@@ -40,9 +40,10 @@ internal sealed class CatView : FrameworkElement
     /// </summary>
     public double TargetFps { get; set; } = 30;
 
-    public void SetCoat(Coat coat)
+    /// <summary>Changes the fur and the keyboard/mouse colours.</summary>
+    public void SetLook(Coat coat, KeyboardLook look)
     {
-        _renderer = new CatRenderer(coat);
+        _renderer = new CatRenderer(coat, look);
         InvalidateVisual();
     }
 

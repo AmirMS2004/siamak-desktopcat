@@ -7,7 +7,7 @@ namespace Siamak.App.Menu;
 /// Siamak's one menu, opened by right-clicking the cat or the tray icon.
 /// Built fresh each time so ticks always match the current state. Styled in Menu/MenuTheme.xaml.
 /// </summary>
-internal sealed class CatMenu(CatWindow cat, AppState state, Action exit)
+internal sealed class CatMenu(CatWindow cat, AppState state, Action exit, Action openSettings)
 {
     private readonly MenuHost _host = new();
 
@@ -33,10 +33,7 @@ internal sealed class CatMenu(CatWindow cat, AppState state, Action exit)
         }
         menu.Items.Add(opacity);
 
-        var settings = Item("تنظیمات…", null, icon: Icons.Settings);
-        settings.IsEnabled = false;
-        settings.InputGestureText = "به‌زودی";
-        menu.Items.Add(settings);
+        menu.Items.Add(Item("تنظیمات…", openSettings, icon: Icons.Settings));
 
         menu.Items.Add(Line());
         var quit = Item("خروج", exit, icon: Icons.Exit);

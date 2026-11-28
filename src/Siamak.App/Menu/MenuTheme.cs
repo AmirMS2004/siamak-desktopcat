@@ -21,6 +21,8 @@ internal static class MenuTheme
         Set(res, "Menu.SwitchOff", dark ? "#4A4556" : "#CFC7B8");
         Set(res, "Menu.Danger", dark ? "#E58A9A" : "#B3475A");
         Set(res, "Menu.Mark", dark ? "#FAF5EC" : "#17151C");
+        Set(res, "Set.Side", dark ? "#191720" : "#F3ECDF");
+        Set(res, "Set.CardBg", dark ? "#26232D" : "#FFFFFF");
     }
 
     private static void Set(ResourceDictionary res, string key, string hex) => res[key] = Brand.Solid(Brand.Hex(hex));

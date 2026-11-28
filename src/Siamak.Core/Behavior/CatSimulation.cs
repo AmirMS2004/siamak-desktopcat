@@ -68,6 +68,12 @@ public sealed class CatSimulation
 
     public bool BubblesEnabled { get; set; } = true;
 
+    /// <summary>Eyes and head follow the pointer (settings: «چشم‌ها دنبال موس»).</summary>
+    public bool FollowMouse { get; set; } = true;
+
+    /// <summary>Daydream and fall asleep when nothing happens (settings: «خیال‌بافی و خواب»).</summary>
+    public bool SleepEnabled { get; set; } = true;
+
     /// <summary>
     /// Privacy mode (Ctrl+Alt+P): the cat only knows "left hand" or "right hand". No key lights up and no
     /// key name is shown. For sharing the screen or streaming.
@@ -227,7 +233,7 @@ public sealed class CatSimulation
     private CatParams Targets(double dt)
     {
         var t = new CatParams();
-        var recent = Time - _lastMove < PointerRecent;
+        var recent = FollowMouse && Time - _lastMove < PointerRecent;
         var typing = !Privacy && Time - _lastKey < TypingLook;
         // idle time counts from start-up at the earliest, so the cat doesn't yawn the moment it appears
         var idle = Time - Math.Max(0, Math.Max(_lastMove, Math.Max(_lastKey, _lastClick)));
@@ -241,8 +247,9 @@ public sealed class CatSimulation
         }
 
         // idle → daydream → yawn → sleep
-        if (!Sleeping && _action is null && !Privacy && idle > Timings.SleepAfter) FallAsleep();
-        var dd = !Sleeping && idle > Timings.DaydreamAfter ? Math.Min(1, (idle - Timings.DaydreamAfter) / 1.5) : 0;
+        if (!SleepEnabled && Sleeping) Wake();
+        if (SleepEnabled && !Sleeping && _action is null && !Privacy && idle > Timings.SleepAfter) FallAsleep();
+        var dd = SleepEnabled && !Sleeping && idle > Timings.DaydreamAfter ? Math.Min(1, (idle - Timings.DaydreamAfter) / 1.5) : 0;
         _daydream = dd;
 
         // hunting: fast pointer

@@ -20,6 +20,18 @@ internal static class Geo
     public static readonly Geometry CollarEdge = Parse("M 184 219 Q 240 246 296 219");
     public static readonly Geometry CollarTufts = BuildCollarTufts();
 
+    // fur patterns (design.md §3), clipped to the body or head when drawn
+    public static readonly Geometry StripesBody = Parse("M 168 262 Q 186 270 200 260 M 312 262 Q 294 270 280 260 M 164 298 Q 184 308 204 296 M 316 298 Q 296 308 276 296 M 170 338 Q 186 344 200 336 M 310 338 Q 294 344 280 336");
+    public static readonly Geometry StripesHead = Parse("M 240 88 L 240 110 M 226 92 Q 228 102 230 110 M 254 92 Q 252 102 250 110 M 158 158 Q 168 160 178 163 M 160 171 L 177 172 M 322 158 Q 312 160 302 163 M 320 171 L 303 172");
+    public static readonly Geometry CalicoBody1 = Parse("M 160 230 C 180 210 214 236 206 270 C 198 300 166 296 160 270 Z");
+    public static readonly Geometry CalicoBody2 = Parse("M 290 290 C 320 280 330 340 300 372 L 272 372 C 266 336 270 298 290 290 Z");
+    public static readonly Geometry CalicoHead1 = Parse("M 160 92 C 196 76 232 98 220 128 C 210 150 176 146 160 130 Z");
+    public static readonly Geometry CalicoHead2 = Parse("M 274 100 C 300 96 324 116 318 140 C 300 146 280 134 274 100 Z");
+    public static readonly Geometry TuxedoBody = Parse("M 240 210 C 212 214 206 262 220 304 C 228 324 252 324 260 304 C 274 262 268 214 240 210 Z");
+    public static readonly Geometry TuxedoHead = Parse("M 240 152 C 224 152 200 168 200 192 C 202 214 278 214 280 192 C 280 168 256 152 240 152 Z");
+    public static readonly Geometry BicolorBody = Parse("M 240 206 C 200 210 186 270 196 330 C 206 372 274 372 284 330 C 294 270 280 210 240 206 Z");
+    public static readonly Geometry BicolorHead = Parse("M 240 158 C 214 160 186 176 184 198 C 190 222 290 222 296 198 C 294 176 266 160 240 158 Z");
+
     // ears
     public static readonly Geometry Ear = Parse(BrandGeometry.EarPath);
     public static readonly Geometry EarIn = Parse(BrandGeometry.EarInPath);

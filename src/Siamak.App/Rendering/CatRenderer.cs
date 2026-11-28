@@ -4,6 +4,7 @@ using System.Windows.Media;
 using Siamak.Core.Behavior;
 using Siamak.Core.Rig;
 using Siamak.Core.Scene;
+using Siamak.Core.Settings;
 using static Siamak.Core.Rig.Easing;
 
 namespace Siamak.App.Rendering;
@@ -19,6 +20,9 @@ internal sealed class CatRenderer
     private static readonly Typeface RoundBlack = new(new FontFamily("Nunito, Segoe UI Black, Segoe UI"), FontStyles.Normal, FontWeights.ExtraBold, FontStretches.Normal);
 
     private readonly Coat _coat;
+    private readonly Brush _paw, _tail, _caseTop, _caseLip, _mouseBody, _mouseLip, _mouseTop, _highlight, _highlightSoft;
+    private readonly Pen _caseOutline;
+    private readonly KeyboardLook _look;
     private readonly Brush _fur, _base, _earIn, _iris, _collar, _bell, _pupil, _white95, _white55, _pad, _nose, _noseShine;
     private readonly Brush _mouthHole = Brand.Solid(Brand.Hex("#3A1C27")), _tongue = Brand.Solid(Brand.Hex("#E68C9C"));
     private readonly Pen _eyeLine, _lash, _lidShadow, _closedEye, _whisker, _mouth, _tuftLine, _haunchLine, _chestLine, _edge;
@@ -26,14 +30,26 @@ internal sealed class CatRenderer
     private readonly Dictionary<string, FormattedText> _legends = [];
     private readonly Dictionary<string, (Brush Top, Brush Skirt)> _keyBrushes = [];
 
-    public CatRenderer(Coat coat)
+    public CatRenderer(Coat coat, KeyboardLook? look = null)
     {
         _coat = coat;
+        _look = look ?? KeyboardLook.Default;
         var light = Brand.Hex(coat.Light);
         var @base = Brand.Hex(coat.Base);
         var shade = Brand.Hex(coat.Shade);
 
         _fur = Brand.Fur(light, @base, shade);
+        _paw = coat.Paw is { } pawHex ? Brand.Solid(Brand.Hex(pawHex)) : _fur;
+        _tail = coat.Pattern == CoatPattern.Points && coat.Mark is { } tipHex ? Brand.Solid(Brand.Hex(tipHex)) : _fur;
+
+        _caseTop = Brand.Solid(Brand.Hex(_look.Case));
+        _caseLip = Brand.Solid(Brand.Hex(ColorMath.Darken(_look.Case, 0.5)));
+        _caseOutline = Brand.Line(Brand.Hex(ColorMath.Lighten(_look.Case, 0.14)), 1.2);
+        _mouseBody = Brand.Solid(Brand.Hex(_look.Mouse));
+        _mouseLip = Brand.Solid(Brand.Hex(ColorMath.Darken(_look.Mouse, 0.5)));
+        _mouseTop = Brand.Solid(Brand.Hex(ColorMath.Lighten(_look.Mouse, 0.08)));
+        _highlight = Brand.Solid(Brand.Hex(_look.Highlight));
+        _highlightSoft = Brand.Solid(Brand.Hex(ColorMath.Lighten(_look.Highlight, 0.45)));
         _base = Brand.Solid(@base);
         _earIn = Radial(Color.FromArgb((byte)(coat.Dark ? 140 : 204), 0xD9, 0x88, 0x94), Color.FromArgb(0, 0xD9, 0x88, 0x94), new Point(0.4, 0.7), 0.8);
         _iris = Radial3(Brand.Hex("#FFE08A"), Brand.Amber, Brand.Hex("#B9790C"), new Point(0.5, 0.45), 0.62, 0.55);
@@ -45,7 +61,8 @@ internal sealed class CatRenderer
         _white95 = Brand.Solid(Colors.White, 0.95);
         _white55 = Brand.Solid(Colors.White, 0.55);
         _pad = Brand.Solid(light, coat.Dark ? 0.28 : 0.35);
-        _nose = Brand.Solid(Brand.Hex(coat.Nose ?? (coat.Dark ? "#3E3644" : "#D98894")));
+        var lightFace = !coat.Dark || coat.Pattern is CoatPattern.Tuxedo or CoatPattern.Bicolor;
+        _nose = Brand.Solid(Brand.Hex(coat.Nose ?? (lightFace ? "#D98894" : "#3E3644")));
         _noseShine = Brand.Solid(Colors.White, 0.35);
 
         _eyeLine = Brand.Line(Ink, 1.8);
@@ -53,7 +70,7 @@ internal sealed class CatRenderer
         _lidShadow = Brand.Line(Brand.Hex("#B9790C"), 4, 0.35);
         _closedEye = Brand.Line(Brand.Hex(coat.Dark ? "#77708A" : "#3A3440"), 3);
         _whisker = Brand.Line(Brand.Hex(coat.Whisker ?? (coat.Dark ? "#B4AEBF" : "#8A8595")), 1.25, 0.85);
-        _mouth = Brand.Line(Brand.Hex(coat.Dark ? "#5A5266" : "#8A6E74"), 1.9);
+        _mouth = Brand.Line(Brand.Hex(lightFace ? "#8A6E74" : "#5A5266"), 1.9);
         _tuftLine = Brand.Line(Brand.Hex("#D9D3DF"), 1.3, coat.Dark ? 0.55 : 0.35);
         _haunchLine = Brand.Line(shade, 2, 0.5);
         _chestLine = Brand.Line(light, 1.6, 0.45);
@@ -73,7 +90,7 @@ internal sealed class CatRenderer
         {
             var (top, skirt, ink) = KeyColours(k.Kind);
             _keyBrushes[k.Id] = (Brand.Solid(top), Brand.Solid(skirt));
-            if (string.IsNullOrEmpty(k.Label)) continue;
+            if (string.IsNullOrEmpty(k.Label) || !_look.Letters) continue;
             var size = (k.Label.Length > 1 && k.Label != "esc" ? 6 : 5.6) * k.Scale;
             _legends[k.Id] = new FormattedText(k.Label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoBold, size, Brand.Solid(ink), 1.0)
             { TextAlignment = TextAlignment.Center };
@@ -197,7 +214,7 @@ internal sealed class CatRenderer
             for (var i = right.Length - 2; i >= 0; i--) c.LineTo(P(right[i]), true, true);
         }
         g.Freeze();
-        dc.DrawGeometry(_fur, null, g);
+        dc.DrawGeometry(_tail, null, g);
     }
 
     private void DrawBody(DrawingContext dc, double br)
@@ -206,6 +223,7 @@ internal sealed class CatRenderer
         dc.PushTransform(new ScaleTransform(1 + 0.008 * br, 1 + 0.016 * br, bp.X, bp.Y));
 
         dc.DrawGeometry(_fur, null, BrandGeometry.Body);
+        DrawPattern(dc, body: true);
         dc.DrawGeometry(_fur, null, BrandGeometry.HaunchL);
         dc.DrawGeometry(_fur, null, BrandGeometry.HaunchR);
         dc.DrawGeometry(null, _haunchLine, Geo.HaunchLines);
@@ -235,9 +253,9 @@ internal sealed class CatRenderer
             using (var kc = _keyboardCache.Open())
             {
                 kc.PushTransform(new TranslateTransform(0, 7));
-                kc.DrawGeometry(Geo.CaseLip, null, Geo.KeyboardCase);
+                kc.DrawGeometry(_caseLip, null, Geo.KeyboardCase);
                 kc.Pop();
-                kc.DrawGeometry(Geo.CaseTop, Geo.CaseOutline, Geo.KeyboardCase);
+                kc.DrawGeometry(_caseTop, _caseOutline, Geo.KeyboardCase);
                 foreach (var k in KeyboardLayout.Keys)
                 {
                     var (top, skirt) = _keyBrushes[k.Id];
@@ -256,7 +274,7 @@ internal sealed class CatRenderer
             var (_, skirt) = _keyBrushes[k.Id];
             dc.DrawRoundedRectangle(skirt, null, new Rect(k.Cx - k.Width / 2, k.Cy - k.Height / 2, k.Width, k.Height), 2.6, 2.6);
             dc.PushTransform(new TranslateTransform(0, 1.6 * k.Scale));
-            DrawKeyTop(dc, k, k.Kind == KeyKind.Escape ? Geo.EscLit : Geo.AmberBrush);
+            DrawKeyTop(dc, k, k.Kind == KeyKind.Escape ? _highlightSoft : _highlight);
             dc.Pop();
         }
     }
@@ -275,7 +293,7 @@ internal sealed class CatRenderer
         }
     }
 
-    private static void DrawMouse(DrawingContext dc, CatSimulation sim)
+    private void DrawMouse(DrawingContext dc, CatSimulation sim)
     {
         var m = SceneLayout.Mouse;
         var off = sim.MouseOffset;
@@ -285,20 +303,20 @@ internal sealed class CatRenderer
         dc.PushTransform(t);
         dc.DrawEllipse(Geo.Shadow12, null, new Point(0, 15), 15, 7);
         dc.PushTransform(new TranslateTransform(0, 4));
-        dc.DrawGeometry(Geo.CaseLip, null, Geo.MouseShell);
+        dc.DrawGeometry(_mouseLip, null, Geo.MouseShell);
         dc.Pop();
-        dc.DrawGeometry(Geo.CaseTop, null, Geo.MouseShell);
-        dc.DrawGeometry(Geo.MouseTopBrush, null, Geo.MouseTop);
+        dc.DrawGeometry(_mouseBody, null, Geo.MouseShell);
+        dc.DrawGeometry(_mouseTop, null, Geo.MouseTop);
         dc.DrawEllipse(Geo.LedBrush, null, new Point(0, -10), 1.3, 1.3);
         // the cat's left button is on our right; its right button on our left
         switch (sim.MouseButtonLit)
         {
-            case MouseButton.Left: dc.DrawGeometry(Geo.AmberBrush, null, Geo.MouseButtonCatLeft); break;
-            case MouseButton.Right: dc.DrawGeometry(Geo.AmberBrush, null, Geo.MouseButtonCatRight); break;
+            case MouseButton.Left: dc.DrawGeometry(_highlight, null, Geo.MouseButtonCatLeft); break;
+            case MouseButton.Right: dc.DrawGeometry(_highlight, null, Geo.MouseButtonCatRight); break;
         }
         dc.DrawGeometry(null, Geo.MouseSplitPen, Geo.MouseSplit);
         var wheelLit = sim.WheelLit || sim.MouseButtonLit == MouseButton.Middle;
-        dc.DrawRoundedRectangle(wheelLit ? Geo.AmberBrush : Geo.TurquoiseBrush, null, new Rect(-2, 7.5, 4, 8), 2, 2);
+        dc.DrawRoundedRectangle(wheelLit ? _highlight : Geo.TurquoiseBrush, null, new Rect(-2, 7.5, 4, 8), 2, 2);
         dc.Pop();
     }
 
@@ -351,7 +369,7 @@ internal sealed class CatRenderer
         pt.Children.Add(new TranslateTransform(px, py));
         dc.PushTransform(pt);
         if (!high) dc.DrawEllipse(Geo.Shadow18, null, new Point(0, 9), 14, 3.5);
-        dc.DrawGeometry(_fur, high ? _edge : null, Geo.Paw);
+        dc.DrawGeometry(_paw, high ? _edge : null, Geo.Paw);
         if (back < 1)
         {
             dc.PushOpacity(1 - back);
@@ -362,7 +380,7 @@ internal sealed class CatRenderer
         {
             dc.PushOpacity(back);
             foreach (var (x, y) in new[] { (-10.0, -8.0), (-3.6, -11.5), (3.6, -11.5), (10.0, -8.0) })
-                dc.DrawEllipse(_fur, _toeBack, new Point(x, y), 4.6, 5.2);
+                dc.DrawEllipse(_paw, _toeBack, new Point(x, y), 4.6, 5.2);
             dc.DrawGeometry(null, _knuckle, Geo.Knuckles);
             dc.DrawGeometry(null, _toeShine, Geo.ToeShine);
             dc.Pop();
@@ -386,6 +404,11 @@ internal sealed class CatRenderer
             t.Children.Add(new TranslateTransform(pivot.X - p.LookX * 1.5, pivot.Y));
             dc.PushTransform(t);
             dc.DrawGeometry(_fur, null, Geo.Ear);
+            // calico: one orange ear; points: dark ears
+            if (_coat.Pattern == CoatPattern.Calico && sg < 0 && _coat.Mark is { } m1)
+                dc.DrawGeometry(Brand.Solid(Brand.Hex(m1), 0.95), null, Geo.Ear);
+            if (_coat.Pattern == CoatPattern.Points && _coat.Mark is { } tip)
+                dc.DrawGeometry(Brand.Solid(Brand.Hex(tip), 0.9), null, Geo.Ear);
             dc.DrawGeometry(_earIn, null, Geo.EarIn);
             dc.DrawGeometry(null, _tuftLine, Geo.EarTuft);
             dc.Pop();
@@ -396,6 +419,7 @@ internal sealed class CatRenderer
     {
         dc.PushTransform(new TranslateTransform(p.LookX * 2.5, p.LookY * 1.5));
         dc.DrawGeometry(_fur, null, BrandGeometry.Head);
+        DrawPattern(dc, body: false);
         dc.DrawGeometry(null, _chestLine, Geo.CheekLines);
         dc.Pop();
     }
@@ -571,16 +595,52 @@ internal sealed class CatRenderer
         }
     }
 
+    // ---------------------------------------------------------------- fur patterns (design.md §3)
+
+    private void DrawPattern(DrawingContext dc, bool body)
+    {
+        var c = _coat;
+        if (c.Pattern == CoatPattern.Solid || c.Mark is null) return;
+        var mark = Brand.Solid(Brand.Hex(c.Mark));
+        dc.PushClip(body ? BrandGeometry.Body : BrandGeometry.Head);
+        switch (c.Pattern)
+        {
+            case CoatPattern.Stripes:
+                dc.PushOpacity(0.85);
+                dc.DrawGeometry(null, Brand.Line(Brand.Hex(c.Mark), body ? 8 : 5.5), body ? Geo.StripesBody : Geo.StripesHead);
+                dc.Pop();
+                break;
+            case CoatPattern.Calico:
+                var m2 = Brand.Solid(Brand.Hex(c.Mark2 ?? ColorMath.Darken(c.Mark, 0.55)));
+                dc.DrawGeometry(mark, null, body ? Geo.CalicoBody1 : Geo.CalicoHead1);
+                dc.DrawGeometry(m2, null, body ? Geo.CalicoBody2 : Geo.CalicoHead2);
+                break;
+            case CoatPattern.Tuxedo:
+                dc.DrawGeometry(mark, null, body ? Geo.TuxedoBody : Geo.TuxedoHead);
+                break;
+            case CoatPattern.Bicolor:
+                dc.DrawGeometry(mark, null, body ? Geo.BicolorBody : Geo.BicolorHead);
+                break;
+            case CoatPattern.Points when !body:
+                dc.PushOpacity(0.85);
+                dc.DrawEllipse(mark, null, new Point(240, 182), 44, 38);
+                dc.Pop();
+                break;
+        }
+        dc.Pop();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static Point P(Vec v) => new(v.X, v.Y);
 
-    private static (Color Top, Color Skirt, Color Ink) KeyColours(KeyKind kind) => kind switch
+    private (Color Top, Color Skirt, Color Ink) KeyColours(KeyKind kind) => kind switch
     {
         KeyKind.Modifier => (Brand.Hex("#9893A3"), Brand.Hex("#6E697A"), Colors.White),
         KeyKind.Enter => (Brand.Turquoise, Brand.TurquoiseDark, Colors.White),
         KeyKind.Escape => (Brand.Amber, Brand.Honey, Brand.Hex("#5A3B05")),
-        _ => (Brand.Hex("#F4EDDF"), Brand.Hex("#CDBFA6"), Brand.Hex("#5A5466")),
+        _ => (Brand.Hex(_look.Keys), Brand.Hex(ColorMath.Darken(_look.Keys, 0.18)),
+              Brand.Hex(ColorMath.Luminance(_look.Keys) > 0.4 ? "#5A5466" : "#F4EDDF")),
     };
 
     private static Brush Radial(Color inner, Color outer, Point centre, double radius)
