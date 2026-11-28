@@ -25,7 +25,7 @@ Write-Host "Publishing $Version..."
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
 $zip = Join-Path $artifacts "Siamak-$Version-portable.zip"
-Compress-Archive -Path (Join-Path $publish "Siamak.exe"), (Join-Path $root "README.md"), (Join-Path $root "CHANGELOG.md") -DestinationPath $zip
+Compress-Archive -Path (Join-Path $publish "Siamak.exe"), (Join-Path $root "README.md"), (Join-Path $root "CHANGELOG.md"), (Join-Path $root "LICENSE") -DestinationPath $zip
 
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1

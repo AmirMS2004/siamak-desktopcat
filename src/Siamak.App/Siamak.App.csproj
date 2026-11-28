@@ -16,7 +16,7 @@
     <ApplicationIcon>../../assets/brand/siamak.ico</ApplicationIcon>
     <Company>Siamak</Company>
     <Description>Siamak — a quiet black cat for your desk</Description>
-    <Copyright>© 2026 Siamak</Copyright>
+    <Copyright>© 2026 Amirmorteza Salari — MIT License</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
