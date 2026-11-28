@@ -25,6 +25,7 @@ MinVersion=10.0
 OutputDir=..\artifacts\installer
 OutputBaseFilename=Siamak-Setup-{#AppVersion}
 SetupIconFile=..\assets\brand\siamak.ico
+LicenseFile=..\LICENSE
 UninstallDisplayIcon={app}\Siamak.exe
 UninstallDisplayName=Siamak
 Compression=lzma2/max
