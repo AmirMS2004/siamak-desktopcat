@@ -69,10 +69,11 @@ public partial class App : Application
         Log.Info("Siamak started");
         MenuTheme.Apply(Resources);
 
-        var firstRun = !System.IO.File.Exists(SettingsStore.DefaultPath);
         _settings = new SettingsService(SettingsStore.DefaultPath);
-        // the installer may have switched on "start with Windows" before the first run
-        if (firstRun) _settings.Current.StartWithWindows = AutoStart.IsEnabled();
+        // "Start with Windows" lives in the registry (the installer can set it too): read it, and only
+        // write it when the user changes the switch.
+        _settings.Current.StartWithWindows = AutoStart.IsEnabled();
+        _autoStartApplied = _settings.Current.StartWithWindows;
         _input = new GlobalInputHook();
         _passwords = new PasswordWatcher();
         _cat = new CatWindow(_state);
