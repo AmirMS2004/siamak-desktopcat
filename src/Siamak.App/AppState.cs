@@ -23,6 +23,15 @@ internal sealed class AppState
         set { if (_privacyMode == value) return; _privacyMode = value; Changed?.Invoke(); }
     }
 
+    /// <summary>Green screen for streaming: the window gets a solid #00B140 background.</summary>
+    public bool GreenScreen
+    {
+        get => _greenScreen;
+        set { if (_greenScreen == value) return; _greenScreen = value; Changed?.Invoke(); }
+    }
+
+    private bool _greenScreen;
+
     /// <summary>Whole-cat opacity, 0.3..1.</summary>
     public double Opacity
     {

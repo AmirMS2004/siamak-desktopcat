@@ -26,6 +26,9 @@ public sealed class AppSettings
     public bool Locked { get; set; }
     public bool PrivacyMode { get; set; }
 
+    /// <summary>Solid green background for chroma-keying the cat in OBS (T7.1.1).</summary>
+    public bool GreenScreen { get; set; }
+
     // looks
     public string Coat { get; set; } = Scene.Coat.Siamak.Name;
     public List<CustomCoat> CustomCoats { get; set; } = [];

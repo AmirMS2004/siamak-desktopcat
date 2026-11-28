@@ -44,6 +44,9 @@ internal sealed class MenuHost
         _host.Deactivated += (_, _) => Close();
     }
 
+    /// <summary>True while a Siamak menu is open (the cat must not jump above it).</summary>
+    public static bool AnyOpen { get; private set; }
+
     public void ShowAtCursor(ContextMenu menu)
     {
         Close();
@@ -62,6 +65,7 @@ internal sealed class MenuHost
         menu.VerticalOffset = 0;
         menu.Closed += OnMenuClosed;
         menu.IsOpen = true;
+        AnyOpen = true;
     }
 
     public void Close()
@@ -73,6 +77,7 @@ internal sealed class MenuHost
     {
         if (_open is not null) _open.Closed -= OnMenuClosed;
         _open = null;
+        AnyOpen = false;
         var wasForeground = GetForegroundWindow() == _hwnd;
         _host.Hide();
         // give focus back to where the user was, unless they clicked into another app themselves

@@ -86,6 +86,7 @@ public partial class SettingsWindow : Window
         DaydreamSlider.IsEnabled = SleepSlider.IsEnabled = s.Sleep;
         PrivacyMode.IsChecked = s.PrivacyMode;
         Locked.IsChecked = s.Locked;
+        GreenScreen.IsChecked = s.GreenScreen;
         LockBox.Text = s.LockShortcut;
         PrivacyBox.Text = s.PrivacyShortcut;
         UpdateValueLabels();
@@ -263,6 +264,7 @@ public partial class SettingsWindow : Window
             else if (sender == Sleep) s.Sleep = on;
             else if (sender == PrivacyMode) s.PrivacyMode = on;
             else if (sender == Locked) s.Locked = on;
+            else if (sender == GreenScreen) s.GreenScreen = on;
         });
     }
 

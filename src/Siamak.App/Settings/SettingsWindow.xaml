@@ -194,6 +194,12 @@
                                             <TextBlock Text="برای اشتراک صفحه و استریم: فقط دست چپ یا راست، بدون اسم کلید" Style="{StaticResource Set.Hint}" />
                                         </StackPanel>
                                     </CheckBox>
+                                    <CheckBox x:Name="GreenScreen" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
+                                        <StackPanel>
+                                            <TextBlock Text="پرده سبز برای استریم" />
+                                            <TextBlock Text="پس‌زمینهٔ سبز یکدست (#00B140)؛ در OBS با فیلتر Chroma Key حذفش کنید" Style="{StaticResource Set.Hint}" />
+                                        </StackPanel>
+                                    </CheckBox>
                                     <CheckBox x:Name="Locked" Style="{StaticResource Set.Switch}" Click="OnSwitchClick">
                                         <StackPanel>
                                             <TextBlock Text="قفل" />

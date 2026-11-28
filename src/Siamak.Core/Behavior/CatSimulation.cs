@@ -109,6 +109,16 @@ public sealed class CatSimulation
     public double[] WhiskerPhases { get; }
     public ActionKind? CurrentAction => _action?.Kind;
 
+    /// <summary>Seconds since the last key, click or pointer move.</summary>
+    public double SinceInput => Time - Math.Max(_lastMove, Math.Max(_lastKey, _lastClick));
+
+    /// <summary>
+    /// Something is moving fast right now (input in the last 2 s, petting, an expression, key bubbles or the
+    /// paws travelling to the eyes), so the view should draw at its full frame rate.
+    /// </summary>
+    public bool Busy => SinceInput < 2 || Petting || _action is not null || _bubbles.Count > 0
+                        || Rig.Current.Cover is > 0.001 and < 0.999 || PawL.Lift > 0.05 || PawR.Lift > 0.05;
+
     // ------------------------------------------------------------------ input
 
     public void KeyDown(string? keyId, string? label)

@@ -126,6 +126,10 @@ public partial class CatWindow : Window
                 remove: _state.Locked ? 0 : NativeMethods.WS_EX_TRANSPARENT);
         }
         Opacity = _state.Opacity;
+        // green screen: the whole window becomes solid chroma green (brand.md §5.2: #00B140)
+        Background = _state.GreenScreen
+            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x00, 0xB1, 0x40))
+            : System.Windows.Media.Brushes.Transparent;
         Scene.Simulation.PrivacyMode = _state.PrivacyMode;
         if (_state.Locked) StopPetting();
     }
@@ -170,6 +174,27 @@ public partial class CatWindow : Window
         }
         var wa = SystemParameters.WorkArea;
         (Left, Top) = Placement.BottomRight(new Area(wa.X, wa.Y, wa.Width, wa.Height), ActualWidth, ActualHeight);
+    }
+
+    /// <summary>
+    /// After a monitor is unplugged or the resolution changes, pull the cat back onto a screen (T7.2.2).
+    /// </summary>
+    public void OnDisplaysChanged()
+    {
+        if (!IsLoaded) return;
+        KeepOnScreen();
+        Moved?.Invoke(Left, Top);
+    }
+
+    /// <summary>
+    /// Other always-on-top windows (games in borderless mode, overlays) can end up above the cat;
+    /// re-assert our place on top without taking focus (T7.2.3).
+    /// </summary>
+    public void ReassertTopmost()
+    {
+        if (_hwnd == IntPtr.Zero || !IsVisible || Menu.MenuHost.AnyOpen) return;
+        NativeMethods.SetWindowPos(_hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
     }
 
     private void KeepOnScreen() => (Left, Top) = Placement.ClampInto(VirtualScreen(), Left, Top, Width, Height);

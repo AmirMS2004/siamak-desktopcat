@@ -22,6 +22,8 @@ internal sealed class CatMenu(CatWindow cat, AppState state, Action exit, Action
         menu.Items.Add(Toggle("قفل", "کلیک‌ها از رویش رد شوند", state.Locked, "Ctrl+Alt+L", () => state.Locked = !state.Locked, Icons.Lock));
         menu.Items.Add(Toggle("حالت حریم خصوصی", "فقط دست چپ یا راست", state.PrivacyMode, "Ctrl+Alt+P", () => state.PrivacyMode = !state.PrivacyMode, Icons.Eye));
 
+        menu.Items.Add(Toggle("پرده سبز", "برای استریم و OBS", state.GreenScreen, "", () => state.GreenScreen = !state.GreenScreen, Icons.Screen));
+
         var opacity = Item("شفافیت", null, icon: Icons.Opacity);
         foreach (var step in AppState.OpacitySteps)
         {
@@ -81,6 +83,7 @@ internal sealed class CatMenu(CatWindow cat, AppState state, Action exit, Action
         public const string Eye = "M 1 9 Q 8 15 15 9 M 3 11.5 L 1.5 13.5 M 8 12.5 L 8 15 M 13 11.5 L 14.5 13.5";
         public const string Opacity = "M 8 1.5 A 6.5 6.5 0 1 0 8 14.5 A 6.5 6.5 0 1 0 8 1.5 Z M 8 1.5 L 8 14.5";
         public const string Settings = "M 2 4 L 14 4 M 2 8 L 14 8 M 2 12 L 14 12 M 5 2.5 L 5 5.5 M 11 6.5 L 11 9.5 M 7 10.5 L 7 13.5";
+        public const string Screen = "M 1.5 2.5 L 14.5 2.5 L 14.5 11.5 L 1.5 11.5 Z M 5 14.5 L 11 14.5 M 8 11.5 L 8 14.5";
         public const string Exit = "M 9 2 L 3 2 L 3 14 L 9 14 M 7 8 L 15 8 M 12 5 L 15 8 L 12 11";
     }
 }

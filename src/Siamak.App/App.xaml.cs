@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
 using Siamak.App.Input;
 using Siamak.App.Menu;
 using Siamak.App.Rendering;
@@ -24,6 +26,7 @@ public partial class App : Application
     private GlobalInputHook? _input;
     private PasswordWatcher? _passwords;
     private (Coat Coat, KeyboardLook Look)? _appliedLook;
+    private DispatcherTimer? _topmostTimer;
 
     /// <summary>Local error log: %AppData%\Siamak\logs\siamak.log</summary>
     public static FileLog Log { get; } = new(AppPaths.LogDir);
@@ -71,6 +74,7 @@ public partial class App : Application
             s.Locked = _state.Locked;
             s.PrivacyMode = _state.PrivacyMode;
             s.Opacity = _state.Opacity;
+            s.GreenScreen = _state.GreenScreen;
         });
 
         var menu = new CatMenu(_cat, _state, ExitApp, OpenSettings);
@@ -78,6 +82,13 @@ public partial class App : Application
         _cat.Show();
 
         _tray = new TrayIcon(_cat, _state, menu.ShowAtCursor);
+
+        // T7.2: monitors plugged/unplugged, resolution and theme changes, staying on top
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        _topmostTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _topmostTimer.Tick += (_, _) => _cat?.ReassertTopmost();
+        _topmostTimer.Start();
 
         // "Siamak.exe --settings" opens the settings window straight away
         if (e.Args.Any(a => a.StartsWith("--settings", StringComparison.OrdinalIgnoreCase)))
@@ -113,6 +124,20 @@ public partial class App : Application
         _state.Locked = s.Locked;
         _state.PrivacyMode = s.PrivacyMode;
         _state.Opacity = s.Opacity;
+        _state.GreenScreen = s.GreenScreen;
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() => _cat?.OnDisplaysChanged());
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            MenuTheme.Apply(Resources); // menu and settings window follow Windows light/dark
+            _tray?.Refresh();           // tray icon: white on a dark taskbar, dark on a light one
+        });
     }
 
     private void OpenSettings()
@@ -139,6 +164,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _topmostTimer?.Stop();
         _settings?.SaveNow();
         _tray?.Dispose();
         _input?.Dispose();

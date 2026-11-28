@@ -27,6 +27,9 @@ internal sealed class TrayIcon : IDisposable
         state.Changed += UpdateIcon;
     }
 
+    /// <summary>Redraws the icon, e.g. after the taskbar switched between light and dark.</summary>
+    public void Refresh() => UpdateIcon();
+
     private void UpdateIcon()
     {
         if (_disposed) return;

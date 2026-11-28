@@ -81,7 +81,9 @@ internal sealed class CatView : FrameworkElement
         FeedInput();
         Simulation.Update(dt);
         // calmer frame rate while daydreaming or asleep (brand.md §8)
-        TargetFps = Simulation.Sleeping || Simulation.Daydream > 0.99 ? 15 : 30;
+        // Every frame of a transparent window costs CPU, so draw only as often as the motion needs:
+        // 30 fps while something happens, 20 fps for calm idle life, 12 fps while daydreaming or asleep.
+        TargetFps = Simulation.Busy ? 30 : Simulation.Sleeping || Simulation.Daydream > 0.99 ? 12 : 20;
         InvalidateVisual();
     }
 

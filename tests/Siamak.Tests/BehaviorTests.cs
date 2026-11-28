@@ -150,6 +150,39 @@ public class BehaviorTests
     }
 }
 
+public class LongRunTests
+{
+    [Fact]
+    public void An_hour_of_typing_and_mouse_use_keeps_everything_bounded()
+    {
+        var s = new CatSimulation(seed: 9);
+        var rng = new Random(9);
+        const string keys = "ASDFJKLQWERUIOP";
+        long before = 0;
+        for (var frame = 0; frame < 60 * 60 * 30; frame++) // one hour at 30 fps
+        {
+            if (frame % 4 == 0)
+            {
+                var k = keys[rng.Next(keys.Length)].ToString();
+                s.KeyDown(k, k);
+                s.KeyUp(k);
+            }
+            if (frame % 3 == 0) s.MouseMoved(rng.Next(2000), rng.Next(1000));
+            if (frame % 900 == 0) s.MouseButtonChanged(MouseButton.Left, frame % 1800 == 0);
+            s.Update(1 / 30.0);
+            if (frame == 30 * 60) { GC.Collect(); GC.WaitForPendingFinalizers(); before = GC.GetTotalMemory(true); }
+
+            Assert.True(s.Bubbles.Count <= KeyBubble.MaxAlive);
+            Assert.True(s.LitKeys.Count <= 3);
+        }
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        var after = GC.GetTotalMemory(true);
+        Assert.True(after - before < 1_000_000, $"memory grew by {after - before} bytes");
+        Assert.True(double.IsFinite(s.Rig.Current.LookX) && double.IsFinite(s.Rig.Bell));
+    }
+}
+
 public class HitTestTests
 {
     private static readonly CatParams Rest = new();
