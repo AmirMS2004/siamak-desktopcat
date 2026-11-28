@@ -5,8 +5,11 @@ public readonly record struct Vec(double X, double Y);
 /// <summary>Fixed points of the scene in scene units (design.md §1–2, §9).</summary>
 public static class SceneLayout
 {
-    /// <summary>Scene area shown by the window: x, y, width, height.</summary>
-    public static readonly (double X, double Y, double W, double H) ViewBox = (64, 22, 370, 384);
+    /// <summary>
+    /// Scene area shown by the window: x, y, width, height. Cut tight around the mouse, tail, ears and
+    /// keyboard: a transparent window costs CPU per pixel per frame.
+    /// </summary>
+    public static readonly (double X, double Y, double W, double H) ViewBox = (88, 30, 324, 376);
 
     public static readonly Vec EyeL = new(211, 150);
     public static readonly Vec EyeR = new(269, 150);

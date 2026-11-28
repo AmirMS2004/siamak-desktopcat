@@ -18,7 +18,8 @@ namespace Siamak.App;
 /// </summary>
 public partial class CatWindow : Window
 {
-    public const double BaseWidth = 200, BaseHeight = 208;
+    // 0.54 DIP per scene unit at 100 % size (the scene's ViewBox is 324 × 376 units)
+    public const double BaseWidth = 175, BaseHeight = 203;
     private const int HotkeyLock = 1, HotkeyPrivacy = 2, HotkeyProbe = 99;
 
     private readonly AppState _state;

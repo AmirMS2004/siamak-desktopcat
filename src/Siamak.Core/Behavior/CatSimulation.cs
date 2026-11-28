@@ -152,7 +152,7 @@ public sealed class CatSimulation
         if (BubblesEnabled && !string.IsNullOrEmpty(label))
         {
             if (_bubbles.Count >= KeyBubble.MaxAlive) _bubbles.RemoveAt(0);
-            _bubbles.Add(new KeyBubble(label, Math.Clamp(key.Cx, 96, 410), key.Cy - 7, Time,
+            _bubbles.Add(new KeyBubble(label, Math.Clamp(key.Cx, 120, 380), key.Cy - 7, Time,
                 Drift: _rng.NextDouble() * 14 - 7, Tilt: _rng.NextDouble() * 12 - 6));
         }
     }

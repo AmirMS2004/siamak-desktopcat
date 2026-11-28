@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Siamak.App.Rendering"
         Title="Siamak"
-        Width="200" Height="208"
+        Width="175" Height="203"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"

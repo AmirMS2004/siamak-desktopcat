@@ -40,6 +40,15 @@ internal sealed class CatView : FrameworkElement
     /// </summary>
     public double TargetFps { get; set; } = 30;
 
+    /// <summary>System state (battery, locked, fullscreen game…) that decides frame rate and pausing.</summary>
+    public SystemConditions Conditions
+    {
+        get => _conditions;
+        set { _conditions = value; UpdateLoop(); }
+    }
+
+    private SystemConditions _conditions;
+
     /// <summary>Changes the fur and the keyboard/mouse colours.</summary>
     public void SetLook(Coat coat, KeyboardLook look)
     {
@@ -49,7 +58,7 @@ internal sealed class CatView : FrameworkElement
 
     private void UpdateLoop()
     {
-        if (IsVisible && IsLoaded) Start();
+        if (IsVisible && IsLoaded && !PowerPolicy.ShouldPause(_conditions)) Start();
         else Stop();
     }
 
@@ -81,9 +90,7 @@ internal sealed class CatView : FrameworkElement
         FeedInput();
         Simulation.Update(dt);
         // calmer frame rate while daydreaming or asleep (brand.md §8)
-        // Every frame of a transparent window costs CPU, so draw only as often as the motion needs:
-        // 30 fps while something happens, 20 fps for calm idle life, 12 fps while daydreaming or asleep.
-        TargetFps = Simulation.Busy ? 30 : Simulation.Sleeping || Simulation.Daydream > 0.99 ? 12 : 20;
+        TargetFps = PowerPolicy.FrameRate(_conditions, Simulation.Busy, Simulation.Sleeping || Simulation.Daydream > 0.99);
         InvalidateVisual();
     }
 
@@ -124,6 +131,26 @@ internal sealed class CatView : FrameworkElement
         }
     }
 
+    // Set SIAMAK_PROFILE=1 to log, every 10 s, how long building a frame takes on the UI thread
+    // (numbers only). Comparing it with the process CPU shows how much is drawing vs. window composition.
+    private static readonly bool Profiling = Environment.GetEnvironmentVariable("SIAMAK_PROFILE") == "1";
+    private double _profileMs;
+    private int _profileFrames;
+    private readonly Stopwatch _profileClock = Stopwatch.StartNew();
+
+    private void Profile(TimeSpan spent)
+    {
+        if (!Profiling) return;
+        _profileMs += spent.TotalMilliseconds;
+        _profileFrames++;
+        if (_profileClock.Elapsed.TotalSeconds < 10) return;
+        App.Log.Info(FormattableString.Invariant(
+            $"profile: {_profileFrames / _profileClock.Elapsed.TotalSeconds:0.0} fps, draw {_profileMs / Math.Max(1, _profileFrames):0.00} ms/frame on the UI thread"));
+        _profileMs = 0;
+        _profileFrames = 0;
+        _profileClock.Restart();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var box = SceneLayout.ViewBox;
@@ -131,7 +158,9 @@ internal sealed class CatView : FrameworkElement
         if (scale <= 0 || double.IsNaN(scale)) return;
 
         dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, -box.X * scale, -box.Y * scale));
+        var started = Stopwatch.GetTimestamp();
         _renderer.Draw(dc, Simulation, scale);
+        Profile(Stopwatch.GetElapsedTime(started));
         dc.Pop();
     }
 }

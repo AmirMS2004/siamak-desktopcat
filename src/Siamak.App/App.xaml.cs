@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Siamak.App.Input;
+using Siamak.App.Interop;
 using Siamak.App.Menu;
 using Siamak.App.Rendering;
 using Siamak.App.Settings;
@@ -27,6 +28,7 @@ public partial class App : Application
     private PasswordWatcher? _passwords;
     private (Coat Coat, KeyboardLook Look)? _appliedLook;
     private DispatcherTimer? _topmostTimer;
+    private SystemWatcher? _system;
 
     /// <summary>Local error log: %AppData%\Siamak\logs\siamak.log</summary>
     public static FileLog Log { get; } = new(AppPaths.LogDir);
@@ -82,6 +84,12 @@ public partial class App : Application
         _cat.Show();
 
         _tray = new TrayIcon(_cat, _state, menu.ShowAtCursor);
+
+        // pause when nobody can see the cat, draw less on battery
+        _system = new SystemWatcher();
+        _system.Attach(new System.Windows.Interop.WindowInteropHelper(_cat).Handle);
+        _cat.Scene.Conditions = _system.Current;
+        _system.Changed += () => _cat.Scene.Conditions = _system.Current;
 
         // T7.2: monitors plugged/unplugged, resolution and theme changes, staying on top
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -167,6 +175,7 @@ public partial class App : Application
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _topmostTimer?.Stop();
+        _system?.Dispose();
         _settings?.SaveNow();
         _tray?.Dispose();
         _input?.Dispose();
