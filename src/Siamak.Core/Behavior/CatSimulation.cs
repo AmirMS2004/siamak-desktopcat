@@ -206,7 +206,8 @@ public sealed class CatSimulation
         var t = new CatParams();
         var recent = Time - _lastMove < PointerRecent;
         var typing = !Privacy && Time - _lastKey < TypingLook;
-        var idle = Time - Math.Max(_lastMove, Math.Max(_lastKey, _lastClick));
+        // idle time counts from start-up at the earliest, so the cat doesn't yawn the moment it appears
+        var idle = Time - Math.Max(0, Math.Max(_lastMove, Math.Max(_lastKey, _lastClick)));
 
         double dx = 0, dy = 0, dist = double.MaxValue;
         if (Pointer is { } ptr)

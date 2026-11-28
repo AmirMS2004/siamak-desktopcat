@@ -79,7 +79,21 @@ internal sealed class CatView : FrameworkElement
 
         FeedInput();
         Simulation.Update(dt);
+        // calmer frame rate while daydreaming or asleep (brand.md §8)
+        TargetFps = Simulation.Sleeping || Simulation.Daydream > 0.99 ? 15 : 30;
         InvalidateVisual();
+    }
+
+    private bool _pointerKnown;
+    private int _pointerX, _pointerY;
+
+    /// <summary>Converts a point on this element (DIPs) to scene units.</summary>
+    public Vec ToScene(Point local)
+    {
+        var box = SceneLayout.ViewBox;
+        var scale = Math.Min(ActualWidth / box.W, ActualHeight / box.H);
+        if (scale <= 0 || double.IsNaN(scale)) scale = 1;
+        return new Vec(local.X / scale + box.X, local.Y / scale + box.Y);
     }
 
     private void FeedInput()
@@ -87,7 +101,14 @@ internal sealed class CatView : FrameworkElement
         Simulation.Privacy = Passwords?.IsPassword ?? false;
         if (Input is null) return;
 
-        if (Input.TryTakeMouseMove(out var x, out var y)) Simulation.MouseMoved(x, y);
+        if (Input.TryTakeMouseMove(out var x, out var y))
+        {
+            Simulation.MouseMoved(x, y);
+            (_pointerX, _pointerY, _pointerKnown) = (x, y, true);
+        }
+        // the window can move too, so recompute where the pointer is relative to the cat every frame
+        if (_pointerKnown && PresentationSource.FromVisual(this) is not null)
+            Simulation.Pointer = ToScene(PointFromScreen(new Point(_pointerX, _pointerY)));
         while (Input.Events.TryDequeue(out var ev))
         {
             switch (ev)
