@@ -68,6 +68,24 @@ public sealed class CatSimulation
 
     public bool BubblesEnabled { get; set; } = true;
 
+    /// <summary>
+    /// Privacy mode (Ctrl+Alt+P): the cat only knows "left hand" or "right hand". No key lights up and no
+    /// key name is shown. For sharing the screen or streaming.
+    /// </summary>
+    public bool PrivacyMode
+    {
+        get => _privacyMode;
+        set
+        {
+            _privacyMode = value;
+            if (!value) return;
+            LitKeys.Clear();
+            _bubbles.Clear();
+        }
+    }
+
+    private bool _privacyMode;
+
     /// <summary>The user is holding the mouse on the cat's head.</summary>
     public bool Petting { get; private set; }
 
@@ -94,7 +112,7 @@ public sealed class CatSimulation
         if (Privacy || keyId is null || KeyboardLayout.Find(keyId) is not { } key) return;
         if (!_held.Add(keyId)) return; // auto-repeat
 
-        LitKeys.Add(keyId);
+        if (!PrivacyMode) LitKeys.Add(keyId);
         _litSince[keyId] = Time;
 
         // The paw on that half presses it; if that paw is holding another key (e.g. Ctrl),
@@ -103,12 +121,17 @@ public sealed class CatSimulation
         var other = paw == PawL ? PawR : PawL;
         if (paw.Held && !other.Held) paw = other;
 
-        paw.TargetX = key.Cx;
-        paw.TargetY = key.Cy + 3;
+        // Privacy mode: only which hand is known. The paw taps its home key; nothing lights up, no bubble.
+        var target = PrivacyMode ? KeyboardLayout.Find(paw == PawL ? "J" : "F")! : key;
+
+        paw.TargetX = target.Cx;
+        paw.TargetY = target.Cy + 3;
         paw.Held = true;
         paw.KeyId = keyId;
         paw.LastUsed = Time;
-        _lastKeyX = key.Cx;
+        _lastKeyX = target.Cx;
+
+        if (PrivacyMode) return;
 
         if (BubblesEnabled && !string.IsNullOrEmpty(label))
         {

@@ -22,7 +22,19 @@ public sealed class FileLogTests : IDisposable
         var text = File.ReadAllText(log.FilePath);
         Assert.Contains("[INFO] started", text);
         Assert.Contains("[ERROR] boom", text);
-        Assert.Contains("details", text);
+        Assert.Contains("System.InvalidOperationException", text);
+    }
+
+    [Fact]
+    public void Never_writes_exception_messages_which_could_hold_typed_keys()
+    {
+        var log = new FileLog(_dir);
+        try { _ = new Dictionary<string, int>()["secret-key-A"]; }
+        catch (Exception ex) { log.Error("lookup failed", ex); }
+
+        var text = File.ReadAllText(log.FilePath);
+        Assert.Contains("KeyNotFoundException", text);
+        Assert.DoesNotContain("secret-key-A", text);
     }
 
     [Fact]

@@ -19,8 +19,24 @@ public sealed class FileLog
 
     public void Info(string message) => Write("INFO", message);
 
+    /// <summary>
+    /// Logs an error. Only the exception's type and stack trace are written, never its message:
+    /// a message can carry data (e.g. a dictionary key) and that data could come from the keyboard.
+    /// </summary>
     public void Error(string message, Exception? exception = null) =>
-        Write("ERROR", exception is null ? message : $"{message}{Environment.NewLine}{exception}");
+        Write("ERROR", exception is null ? message : $"{message}{Environment.NewLine}{Describe(exception)}");
+
+    private static string Describe(Exception ex)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            if (e != ex) sb.AppendLine("--- inner ---");
+            sb.AppendLine(e.GetType().FullName + (e is System.ComponentModel.Win32Exception w ? $" (code {w.NativeErrorCode})" : ""));
+            if (e.StackTrace is { } st) sb.AppendLine(st);
+        }
+        return sb.ToString().TrimEnd();
+    }
 
     private void Write(string level, string message)
     {

@@ -12,6 +12,7 @@ public partial class App : Application
     private SingleInstance? _single;
     private TrayIcon? _tray;
     private CatWindow? _cat;
+    private readonly AppState _state = new();
     private GlobalInputHook? _input;
     private PasswordWatcher? _passwords;
 
@@ -46,13 +47,13 @@ public partial class App : Application
 
         _input = new GlobalInputHook();
         _passwords = new PasswordWatcher();
-        _cat = new CatWindow();
+        _cat = new CatWindow(_state);
         _cat.Scene.Input = _input;
         _cat.Scene.Passwords = _passwords;
         _cat.ExitRequested += ExitApp;
         _cat.Show();
 
-        _tray = new TrayIcon(_cat, ExitApp);
+        _tray = new TrayIcon(_cat, _state, ExitApp);
     }
 
     private void ExitApp()
