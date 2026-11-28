@@ -1,0 +1,95 @@
+using System.Globalization;
+using System.Text;
+using System.Windows.Media;
+using Siamak.Core.Scene;
+
+namespace Siamak.App.Rendering;
+
+/// <summary>Shapes and brushes that never change, built once (design.md §2–9).</summary>
+internal static class Geo
+{
+    public static Geometry Parse(string path) => BrandGeometry.Parse(path);
+
+    // body details
+    public static readonly Geometry HaunchLines = Parse("M 205 300 Q 214 330 208 368 M 275 300 Q 266 330 272 368");
+    public static readonly Geometry ChestLines = Parse("M 228 246 q 3 8 0 14 M 240 244 q 3 9 0 16 M 252 246 q 3 8 0 14");
+    public static readonly Geometry CheekLines = Parse("M 166 176 q -6 4 -10 4 M 168 186 q -6 4 -9 6 M 314 176 q 6 4 10 4 M 312 186 q 6 4 9 6");
+
+    // collar
+    public static readonly Geometry Stitch = Parse("M 186 212 Q 240 239 294 212");
+    public static readonly Geometry CollarEdge = Parse("M 184 219 Q 240 246 296 219");
+    public static readonly Geometry CollarTufts = BuildCollarTufts();
+
+    // ears
+    public static readonly Geometry Ear = Parse(BrandGeometry.EarPath);
+    public static readonly Geometry EarIn = Parse(BrandGeometry.EarInPath);
+    public static readonly Geometry EarTuft = Parse("M -13 9 Q -19 -9 -25 -24 M -7 7 Q -11 -7 -17 -17 M -1 5 Q -3 -3 -8 -10");
+
+    // eyes
+    public static readonly Geometry LidShadow = Parse("M -21 -4 C -10 -16 12 -12 20 3");
+    public static readonly Geometry ClosedHappy = Parse("M -18 6 Q 0 -6 18 6");
+    public static readonly Geometry ClosedSleep = Parse("M -18 -1 Q 0 7 18 -1");
+
+    // paws
+    public static readonly Geometry Paw = Parse("M -15 0 C -15 -9 -8 -12 0 -12 C 8 -12 15 -9 15 0 C 15 7 8 10 0 10 C -8 10 -15 7 -15 0 Z");
+    public static readonly Geometry ToesDown = Parse("M -5 2 L -5.5 8.5 M 5 2 L 5.5 8.5");
+    public static readonly Geometry Knuckles = Parse("M -12 -3 Q -12 6 -6 8 M 12 -3 Q 12 6 6 8");
+    public static readonly Geometry ToeShine = Parse("M -6 -13 Q -3.6 -16 -1 -13 M 1 -13 Q 3.6 -16 6 -13");
+
+    // bell
+    public static readonly Geometry BellSlit = Parse("M -6.5 12.5 Q 0 15 6.5 12.5");
+    public static readonly Brush BellHole = Brand.Solid(Brand.Hex("#6A4606"));
+    public static readonly Brush BellShine = Brand.Solid(System.Windows.Media.Colors.White, 0.6);
+
+    // keyboard
+    public static readonly Geometry KeyboardCase = BuildCase();
+    public static readonly Brush CaseTop = Brand.Solid(Brand.Hex("#2E2A38"));
+    public static readonly Brush CaseLip = Brand.Solid(Brand.Hex("#16141B"));
+    public static readonly Pen CaseOutline = Brand.Line(Brand.Hex("#46405A"), 1.2);
+    public static readonly Brush AmberBrush = Brand.Solid(Brand.Amber);
+    public static readonly Brush EscLit = Brand.Solid(Brand.Hex("#FFE08A"));
+
+    // mouse (buttons and wheel face forward, the paw rests on the back)
+    public static readonly Geometry MouseShell = Parse("M 0 21 C 11 21 15 11 15 -1 C 15 -14 9 -22 0 -22 C -9 -22 -15 -14 -15 -1 C -15 11 -11 21 0 21 Z");
+    public static readonly Geometry MouseTop = Parse("M -12.5 7 C -12.5 15 -8 18.5 0 18.5 C 8 18.5 12.5 15 12.5 7 C 12.5 -8 8 -17 0 -17 C -8 -17 -12.5 -8 -12.5 7 Z");
+    public static readonly Geometry MouseSplit = Parse("M 0 18.5 L 0 4 M -12.5 4 Q 0 1 12.5 4");
+    public static readonly Brush MouseTopBrush = Brand.Solid(Brand.Hex("#3B3647"));
+    public static readonly Pen MouseSplitPen = Brand.Line(Brand.Hex("#16141B"), 1.2);
+    public static readonly Brush LedBrush = Brand.Solid(Brand.Turquoise, 0.8);
+    public static readonly Brush TurquoiseBrush = Brand.Solid(Brand.Turquoise);
+
+    // misc
+    public static readonly Brush Shadow12 = Brand.Solid(System.Windows.Media.Colors.Black, 0.12);
+    public static readonly Brush Shadow18 = Brand.Solid(System.Windows.Media.Colors.Black, 0.18);
+    public static readonly Brush WhiteBrush = Brand.Solid(System.Windows.Media.Colors.White);
+    public static readonly Brush BlushBrush = Brand.Solid(Brand.Blush);
+    public static readonly Brush SmokeBrush = Brand.Solid(Brand.Smoke);
+
+    /// <summary>Six small fur tufts falling over the collar's lower edge.</summary>
+    private static Geometry BuildCollarTufts()
+    {
+        var sb = new StringBuilder();
+        var xs = new[] { 206, 218, 228, 252, 262, 274 };
+        for (var i = 0; i < xs.Length; i++)
+        {
+            double x = xs[i], t = (x - 184) / 112, y = (1 - t) * (1 - t) * 219 + 2 * (1 - t) * t * 246 + t * t * 219;
+            var lift = (i % 2) * 2;
+            sb.Append(FormattableString.Invariant(
+                $"M {x - 5:0.##} {y + 3:0.##} Q {x - 1:0.##} {y - 3 - lift:0.##} {x + 1:0.##} {y - 5 - lift:0.##} Q {x + 2:0.##} {y - 1:0.##} {x + 5:0.##} {y + 3:0.##} Z "));
+        }
+        return Parse(sb.ToString());
+    }
+
+    /// <summary>The keyboard case: a rounded trapezoid, narrower on the cat's side.</summary>
+    private static Geometry BuildCase()
+    {
+        const double x = KeyboardLayout.CenterX;
+        var tw = KeyboardLayout.Width * KeyboardLayout.TopScale / 2 + 9;
+        var bw = KeyboardLayout.Width / 2 + 10;
+        var t0 = KeyboardLayout.Top - 4;
+        var b0 = KeyboardLayout.Bottom + 3;
+        return Parse(string.Format(CultureInfo.InvariantCulture,
+            "M {0} {2} L {1} {2} Q {3} {2} {4} {5} L {6} {7} Q {6} {8} {9} {8} L {10} {8} Q {11} {8} {11} {7} L {12} {5} Q {13} {2} {0} {2} Z",
+            x - tw + 6, x + tw - 6, t0, x + tw, x + tw + 1, t0 + 6, x + bw, b0 - 6, b0, x + bw - 6, x - bw + 6, x - bw, x - tw - 1, x - tw));
+    }
+}
