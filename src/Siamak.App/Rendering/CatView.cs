@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
+using Siamak.App.Input;
 using Siamak.Core.Behavior;
 using Siamak.Core.Scene;
 
@@ -9,6 +10,7 @@ namespace Siamak.App.Rendering;
 /// <summary>
 /// Runs the cat's frame loop and draws the scene scaled to fit. Only painted pixels are hit-testable,
 /// so clicks on the transparent parts of the window fall through to the apps underneath.
+/// While the cat is hidden the loop stops and the input hooks are removed.
 /// </summary>
 internal sealed class CatView : FrameworkElement
 {
@@ -26,6 +28,18 @@ internal sealed class CatView : FrameworkElement
 
     public CatSimulation Simulation { get; } = new();
 
+    /// <summary>System-wide keyboard and mouse events.</summary>
+    public GlobalInputHook? Input { get; set; }
+
+    /// <summary>Tells whether a password field has focus.</summary>
+    public PasswordWatcher? Passwords { get; set; }
+
+    /// <summary>
+    /// Frames per second. A transparent window is composed in software, so every frame costs CPU;
+    /// 30 fps keeps the motion smooth. F7 lowers it further while sleeping.
+    /// </summary>
+    public double TargetFps { get; set; } = 30;
+
     public void SetCoat(Coat coat)
     {
         _renderer = new CatRenderer(coat);
@@ -42,6 +56,7 @@ internal sealed class CatView : FrameworkElement
     {
         if (_running) return;
         _running = true;
+        Input?.Start();
         _clock.Restart();
         _last = TimeSpan.Zero;
         CompositionTarget.Rendering += OnFrame;
@@ -52,13 +67,8 @@ internal sealed class CatView : FrameworkElement
         if (!_running) return;
         _running = false;
         CompositionTarget.Rendering -= OnFrame;
+        Input?.Stop();
     }
-
-    /// <summary>
-    /// Frames per second. A transparent window is composed in software, so every frame costs CPU;
-    /// 30 fps keeps the idle motion smooth. F7 lowers it further while sleeping.
-    /// </summary>
-    public double TargetFps { get; set; } = 30;
 
     private void OnFrame(object? sender, EventArgs e)
     {
@@ -66,8 +76,28 @@ internal sealed class CatView : FrameworkElement
         var dt = (now - _last).TotalSeconds;
         if (dt < 1 / TargetFps - 0.002) return;
         _last = now;
+
+        FeedInput();
         Simulation.Update(dt);
         InvalidateVisual();
+    }
+
+    private void FeedInput()
+    {
+        Simulation.Privacy = Passwords?.IsPassword ?? false;
+        if (Input is null) return;
+
+        if (Input.TryTakeMouseMove(out var x, out var y)) Simulation.MouseMoved(x, y);
+        while (Input.Events.TryDequeue(out var ev))
+        {
+            switch (ev)
+            {
+                case KeyInput { Down: true } k: Simulation.KeyDown(k.KeyId, k.Label); break;
+                case KeyInput k: Simulation.KeyUp(k.KeyId); break;
+                case ButtonInput b: Simulation.MouseButtonChanged(b.Button, b.Down); break;
+                case WheelInput: Simulation.Wheel(); break;
+            }
+        }
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -77,7 +107,7 @@ internal sealed class CatView : FrameworkElement
         if (scale <= 0 || double.IsNaN(scale)) return;
 
         dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, -box.X * scale, -box.Y * scale));
-        _renderer.Draw(dc, Simulation);
+        _renderer.Draw(dc, Simulation, scale);
         dc.Pop();
     }
 }

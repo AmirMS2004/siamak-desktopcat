@@ -18,6 +18,12 @@ public sealed class Paw
     public double TargetX { get; set; }
     public double TargetY { get; set; }
     public bool Held { get; set; }
+
+    /// <summary>The key this paw is pressing (or last pressed).</summary>
+    public string? KeyId { get; set; }
+
+    /// <summary>Simulation time this paw last pressed a key.</summary>
+    public double LastUsed { get; set; } = -99;
     public double Press { get; private set; }
     public double Lift { get; private set; }
 

@@ -80,7 +80,8 @@ internal sealed class CatRenderer
         }
     }
 
-    public void Draw(DrawingContext dc, CatSimulation sim)
+    /// <param name="pixelsPerUnit">Screen pixels per scene unit, so bubbles keep a readable size.</param>
+    public void Draw(DrawingContext dc, CatSimulation sim, double pixelsPerUnit)
     {
         var p = sim.Rig.Current;
         var t = sim.Time;
@@ -89,7 +90,7 @@ internal sealed class CatRenderer
         DrawTail(dc, p, sim.TailPhase);
         DrawBody(dc, br);
         DrawKeyboard(dc, sim.LitKeys);
-        DrawMouse(dc);
+        DrawMouse(dc, sim);
 
         var purr = p.Purr * 0.7 * Math.Sin(t * 2 * Math.PI * 23);
         var hx = p.Hx;
@@ -110,6 +111,76 @@ internal sealed class CatRenderer
         DrawBell(dc, sim.Rig.Bell);
         if (cover > 0.001) DrawArms(dc, sim, p, hx, hy, high: true);
         DrawZzz(dc, p.Zzz, t);
+        DrawBubbles(dc, sim, pixelsPerUnit);
+    }
+
+    // ---------------------------------------------------------------- key bubbles (design.md §8.5)
+
+    private static readonly Typeface PersianBold = new(new FontFamily("Vazirmatn, Tahoma, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static readonly Brush BubbleFill = Brand.Solid(Brand.Hex("#FFFDF8"));
+    private static readonly Brush BubbleShadow = Brand.Solid(Brand.Night, 0.18);
+    private static readonly Pen BubbleLine = Brand.Line(Brand.Night, 1.5);
+    private static readonly Brush BubbleInk = Brand.Solid(Brand.Night);
+    private readonly Dictionary<KeyBubble, (FormattedText Text, Geometry Shape)> _bubbleCache = [];
+
+    private void DrawBubbles(DrawingContext dc, CatSimulation sim, double pixelsPerUnit)
+    {
+        // forget bubbles that are gone
+        foreach (var gone in _bubbleCache.Keys.Where(b => !sim.Bubbles.Contains(b)).ToList()) _bubbleCache.Remove(gone);
+
+        var screenFix = Clamp(1.1 / Math.Max(pixelsPerUnit, 1e-3), 1, 3); // ~11px text however small the cat
+        foreach (var b in sim.Bubbles)
+        {
+            if (!_bubbleCache.TryGetValue(b, out var look))
+            {
+                var fa = b.IsPersian;
+                var text = new FormattedText(b.Label, CultureInfo.CurrentUICulture,
+                    fa ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+                    fa ? PersianBold : MonoBold, fa ? 11 : 10, BubbleInk, 1.0) { TextAlignment = TextAlignment.Center };
+                var w = Math.Max(20, (fa ? 7.4 : 6.2) * new StringInfo(b.Label).LengthInTextElements + 13);
+                look = (text, BubbleShape(w, 18, 6));
+                _bubbleCache[b] = look;
+            }
+
+            var (scale, x, y, tilt, opacity) = b.At(sim.Time);
+            var tr = new TransformGroup();
+            tr.Children.Add(new ScaleTransform(scale * screenFix, scale * screenFix));
+            tr.Children.Add(new RotateTransform(tilt));
+            tr.Children.Add(new TranslateTransform(x, y));
+            dc.PushTransform(tr);
+            dc.PushOpacity(opacity);
+            dc.PushTransform(new TranslateTransform(0, 2.2));
+            dc.DrawGeometry(BubbleShadow, null, look.Shape);
+            dc.Pop();
+            dc.DrawGeometry(BubbleFill, BubbleLine, look.Shape);
+            dc.DrawText(look.Text, new Point(0, -9 - look.Text.Height / 2 + (b.IsPersian ? 0.8 : 0.2)));
+            dc.Pop();
+            dc.Pop();
+        }
+    }
+
+    /// <summary>Rounded box with a small tail pointing down at the key; the tail tip is the origin.</summary>
+    private static Geometry BubbleShape(double w, double h, double r)
+    {
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            double l = -w / 2, rr = w / 2;
+            c.BeginFigure(new Point(l + r, -h), true, true);
+            c.LineTo(new Point(rr - r, -h), true, true);
+            c.QuadraticBezierTo(new Point(rr, -h), new Point(rr, -h + r), true, true);
+            c.LineTo(new Point(rr, -r), true, true);
+            c.QuadraticBezierTo(new Point(rr, 0), new Point(rr - r, 0), true, true);
+            c.LineTo(new Point(4.5, 0), true, true);
+            c.LineTo(new Point(0, 5.5), true, true);
+            c.LineTo(new Point(-4.5, 0), true, true);
+            c.LineTo(new Point(l + r, 0), true, true);
+            c.QuadraticBezierTo(new Point(l, 0), new Point(l, -r), true, true);
+            c.LineTo(new Point(l, -h + r), true, true);
+            c.QuadraticBezierTo(new Point(l, -h), new Point(l + r, -h), true, true);
+        }
+        g.Freeze();
+        return g;
     }
 
     // ---------------------------------------------------------------- body
@@ -204,12 +275,13 @@ internal sealed class CatRenderer
         }
     }
 
-    private static void DrawMouse(DrawingContext dc)
+    private static void DrawMouse(DrawingContext dc, CatSimulation sim)
     {
         var m = SceneLayout.Mouse;
+        var off = sim.MouseOffset;
         var t = new TransformGroup();
         t.Children.Add(new RotateTransform(SceneLayout.MouseRotation));
-        t.Children.Add(new TranslateTransform(m.X, m.Y));
+        t.Children.Add(new TranslateTransform(m.X + off.X, m.Y + off.Y));
         dc.PushTransform(t);
         dc.DrawEllipse(Geo.Shadow12, null, new Point(0, 15), 15, 7);
         dc.PushTransform(new TranslateTransform(0, 4));
@@ -218,8 +290,15 @@ internal sealed class CatRenderer
         dc.DrawGeometry(Geo.CaseTop, null, Geo.MouseShell);
         dc.DrawGeometry(Geo.MouseTopBrush, null, Geo.MouseTop);
         dc.DrawEllipse(Geo.LedBrush, null, new Point(0, -10), 1.3, 1.3);
+        // the cat's left button is on our right; its right button on our left
+        switch (sim.MouseButtonLit)
+        {
+            case MouseButton.Left: dc.DrawGeometry(Geo.AmberBrush, null, Geo.MouseButtonCatLeft); break;
+            case MouseButton.Right: dc.DrawGeometry(Geo.AmberBrush, null, Geo.MouseButtonCatRight); break;
+        }
         dc.DrawGeometry(null, Geo.MouseSplitPen, Geo.MouseSplit);
-        dc.DrawRoundedRectangle(Geo.TurquoiseBrush, null, new Rect(-2, 7.5, 4, 8), 2, 2);
+        var wheelLit = sim.WheelLit || sim.MouseButtonLit == MouseButton.Middle;
+        dc.DrawRoundedRectangle(wheelLit ? Geo.AmberBrush : Geo.TurquoiseBrush, null, new Rect(-2, 7.5, 4, 8), 2, 2);
         dc.Pop();
     }
 

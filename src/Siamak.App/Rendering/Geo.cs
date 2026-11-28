@@ -53,6 +53,8 @@ internal static class Geo
     public static readonly Geometry MouseShell = Parse("M 0 21 C 11 21 15 11 15 -1 C 15 -14 9 -22 0 -22 C -9 -22 -15 -14 -15 -1 C -15 11 -11 21 0 21 Z");
     public static readonly Geometry MouseTop = Parse("M -12.5 7 C -12.5 15 -8 18.5 0 18.5 C 8 18.5 12.5 15 12.5 7 C 12.5 -8 8 -17 0 -17 C -8 -17 -12.5 -8 -12.5 7 Z");
     public static readonly Geometry MouseSplit = Parse("M 0 18.5 L 0 4 M -12.5 4 Q 0 1 12.5 4");
+    public static readonly Geometry MouseButtonCatLeft = Parse("M 0 18.5 C 8 18.5 12.5 15 12.5 7 L 12.5 4 L 0 4 Z");
+    public static readonly Geometry MouseButtonCatRight = Parse("M 0 18.5 C -8 18.5 -12.5 15 -12.5 7 L -12.5 4 L 0 4 Z");
     public static readonly Brush MouseTopBrush = Brand.Solid(Brand.Hex("#3B3647"));
     public static readonly Pen MouseSplitPen = Brand.Line(Brand.Hex("#16141B"), 1.2);
     public static readonly Brush LedBrush = Brand.Solid(Brand.Turquoise, 0.8);

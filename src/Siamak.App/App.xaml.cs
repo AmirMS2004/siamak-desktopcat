@@ -1,4 +1,5 @@
 using System.Windows;
+using Siamak.App.Input;
 using Siamak.App.Tray;
 using Siamak.Core;
 
@@ -11,6 +12,8 @@ public partial class App : Application
     private SingleInstance? _single;
     private TrayIcon? _tray;
     private CatWindow? _cat;
+    private GlobalInputHook? _input;
+    private PasswordWatcher? _passwords;
 
     /// <summary>Local error log: %AppData%\Siamak\logs\siamak.log</summary>
     public static FileLog Log { get; } = new(AppPaths.LogDir);
@@ -41,7 +44,11 @@ public partial class App : Application
         base.OnStartup(e);
         Log.Info("Siamak started");
 
+        _input = new GlobalInputHook();
+        _passwords = new PasswordWatcher();
         _cat = new CatWindow();
+        _cat.Scene.Input = _input;
+        _cat.Scene.Passwords = _passwords;
         _cat.ExitRequested += ExitApp;
         _cat.Show();
 
@@ -59,6 +66,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _tray?.Dispose();
+        _input?.Dispose();
+        _passwords?.Dispose();
         if (_single?.IsFirst == true) Log.Info("Siamak stopped");
         _single?.Dispose();
         base.OnExit(e);
