@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Siamak.App.Interop;
@@ -34,19 +33,17 @@ public partial class CatWindow : Window
         Scene.MouseLeftButtonDown += OnSceneMouseLeftButtonDown;
         Scene.MouseLeftButtonUp += (_, _) => StopPetting();
         Scene.LostMouseCapture += (_, _) => StopPetting();
-
-        foreach (var step in AppState.OpacitySteps)
+        Scene.MouseRightButtonUp += (_, e) =>
         {
-            var item = new MenuItem { Header = $"{step * 100:0}٪", IsCheckable = true, Tag = step };
-            item.Click += (_, _) => _state.Opacity = step;
-            OpacityMenu.Items.Add(item);
-        }
+            e.Handled = true;
+            MenuRequested?.Invoke();
+        };
 
         _state.Changed += ApplyState;
     }
 
-    /// <summary>Raised when the user picks "Exit" on the cat's own menu.</summary>
-    public event Action? ExitRequested;
+    /// <summary>Raised when the user right-clicks the cat.</summary>
+    public event Action? MenuRequested;
 
     public void ToggleVisibility()
     {
@@ -150,19 +147,4 @@ public partial class CatWindow : Window
         if (Scene.IsMouseCaptured) Scene.ReleaseMouseCapture();
     }
 
-    private void OnMenuOpened(object sender, RoutedEventArgs e)
-    {
-        LockItem.IsChecked = _state.Locked;
-        PrivacyItem.IsChecked = _state.PrivacyMode;
-        foreach (MenuItem item in OpacityMenu.Items)
-            item.IsChecked = Math.Abs((double)item.Tag - _state.Opacity) < 0.001;
-    }
-
-    private void OnLockClick(object sender, RoutedEventArgs e) => _state.Locked = LockItem.IsChecked;
-
-    private void OnPrivacyClick(object sender, RoutedEventArgs e) => _state.PrivacyMode = PrivacyItem.IsChecked;
-
-    private void OnHideClick(object sender, RoutedEventArgs e) => Hide();
-
-    private void OnExitClick(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
 }

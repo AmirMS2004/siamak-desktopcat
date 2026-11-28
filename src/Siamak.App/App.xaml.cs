@@ -1,5 +1,6 @@
 using System.Windows;
 using Siamak.App.Input;
+using Siamak.App.Menu;
 using Siamak.App.Tray;
 using Siamak.Core;
 
@@ -44,16 +45,19 @@ public partial class App : Application
 
         base.OnStartup(e);
         Log.Info("Siamak started");
+        MenuTheme.Apply(Resources);
 
         _input = new GlobalInputHook();
         _passwords = new PasswordWatcher();
         _cat = new CatWindow(_state);
         _cat.Scene.Input = _input;
         _cat.Scene.Passwords = _passwords;
-        _cat.ExitRequested += ExitApp;
+
+        var menu = new CatMenu(_cat, _state, ExitApp);
+        _cat.MenuRequested += menu.ShowAtCursor;
         _cat.Show();
 
-        _tray = new TrayIcon(_cat, _state, ExitApp);
+        _tray = new TrayIcon(_cat, _state, menu.ShowAtCursor);
     }
 
     private void ExitApp()

@@ -11,17 +11,6 @@
         Topmost="True"
         ShowInTaskbar="False"
         ShowActivated="False">
-    <r:CatView x:Name="Scene" Cursor="Hand">
-        <r:CatView.ContextMenu>
-            <ContextMenu x:Name="CatMenu" FlowDirection="RightToLeft" Opened="OnMenuOpened">
-                <MenuItem Header="پنهان کردن سیامک" Click="OnHideClick" />
-                <MenuItem x:Name="LockItem" Header="قفل: کلیک‌ها از رویش رد شوند" InputGestureText="Ctrl+Alt+L" IsCheckable="True" Click="OnLockClick" />
-                <MenuItem x:Name="PrivacyItem" Header="حالت حریم خصوصی" InputGestureText="Ctrl+Alt+P" IsCheckable="True" Click="OnPrivacyClick" />
-                <MenuItem x:Name="OpacityMenu" Header="شفافیت" />
-                <MenuItem Header="تنظیمات…" IsEnabled="False" ToolTip="به‌زودی" />
-                <Separator />
-                <MenuItem Header="خروج" Click="OnExitClick" />
-            </ContextMenu>
-        </r:CatView.ContextMenu>
-    </r:CatView>
+    <!-- Right-click opens the shared menu (Menu/CatMenu.cs), not a ContextMenu owned by this window. -->
+    <r:CatView x:Name="Scene" Cursor="Hand" />
 </Window>
