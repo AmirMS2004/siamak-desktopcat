@@ -8,11 +8,11 @@
 
 ویندوز ۱۰ یا ۱۱ (۶۴ بیتی). نیازی به نصب ‎.NET یا دسترسی مدیر نیست.
 
-1. از صفحهٔ [Releases](https://github.com/AmirMS2004/siamak-desktopcat/releases) فایل `Siamak-Setup-1.0.0.exe` را بگیرید (یا نسخهٔ قابل‌حمل `Siamak-1.0.0-portable.zip` را بدون نصب اجرا کنید).
+1. از صفحهٔ [Releases](https://github.com/AmirMS2004/siamak-desktopcat/releases) فایل `Siamak-Setup-1.1.0.exe` را بگیرید (یا نسخهٔ قابل‌حمل `Siamak-1.1.0-portable.zip` را بدون نصب اجرا کنید).
 2. اگر ویندوز گفت «Windows protected your PC»، روی **More info** و بعد **Run anyway** بزنید. نصب‌کننده هنوز امضای دیجیتال ندارد؛ برای اطمینان، هش فایل را با `SHA256SUMS.txt` همان Release مقایسه کنید:
 
 ```powershell
-Get-FileHash .\Siamak-Setup-1.0.0.exe -Algorithm SHA256
+Get-FileHash .\Siamak-Setup-1.1.0.exe -Algorithm SHA256
 ```
 
 3. سیامک گوشهٔ پایین‌راست صفحه روی نوار وظیفه می‌نشیند. راست‌کلیک روی خودش یا آیکون کنار ساعت، منو و تنظیمات را باز می‌کند.
