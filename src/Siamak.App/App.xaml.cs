@@ -37,6 +37,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // build helper: "Siamak.exe --export-icon <path>" writes the app icon and exits
+        // design-review helper: "Siamak.exe --render-poses <folder>" writes PNGs of fixed poses and exits
+        if (e.Args is ["--render-poses", var poseFolder])
+        {
+            PoseRenderer.RenderAll(poseFolder);
+            Shutdown();
+            return;
+        }
+
         if (e.Args is ["--export-icon", var iconPath])
         {
             AppIconExporter.WriteIco(iconPath);

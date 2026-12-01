@@ -19,7 +19,7 @@ public static class Shapes
         var right = new Vec[TailSegments + 1];
         for (var i = 0; i <= TailSegments; i++)
         {
-            var w = 11.5 - 5.8 * i / TailSegments;
+            var w = (11.5 - 5.8 * i / TailSegments) * (1 + 0.07 * Math.Sin(i * 2.3)); // slightly tufted, not a tube
             double nx = -Math.Sin(a), ny = Math.Cos(a);
             left[i] = new Vec(x + nx * w, y + ny * w);
             right[i] = new Vec(x - nx * w, y - ny * w);

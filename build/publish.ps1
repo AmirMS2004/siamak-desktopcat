@@ -5,9 +5,9 @@
     artifacts/installer/Siamak-Setup-<version>.exe   per-user installer (needs Inno Setup 6)
     artifacts/SHA256SUMS.txt                     hashes to check the downloads
 
-  Usage:  powershell -ExecutionPolicy Bypass -File build\publish.ps1 [-Version 1.0.0]
+  Usage:  powershell -ExecutionPolicy Bypass -File build\publish.ps1 [-Version 1.1.0]
 #>
-param([string]$Version = "1.0.0")
+param([string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $artifacts = Join-Path $root "artifacts"

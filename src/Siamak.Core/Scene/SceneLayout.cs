@@ -23,7 +23,7 @@ public static class SceneLayout
     public static readonly Vec BellRing = new(240, 229);
     public static readonly Vec BreathPivot = new(240, 372);
 
-    public static readonly Vec Mouse = new(112, 356);
+    public static readonly Vec Mouse = new(120, 352);
     public const double MouseRotation = 14;
 
     /// <summary>Where the paw rests on the back of the mouse.</summary>

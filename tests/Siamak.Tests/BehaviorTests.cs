@@ -150,6 +150,11 @@ public class BehaviorTests
     }
 }
 
+/// <summary>Measures process-wide memory, so it must not run next to other tests.</summary>
+[CollectionDefinition("Memory", DisableParallelization = true)]
+public class MemoryCollection;
+
+[Collection("Memory")]
 public class LongRunTests
 {
     [Fact]

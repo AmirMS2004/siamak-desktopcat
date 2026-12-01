@@ -104,6 +104,12 @@ public sealed class CatSimulation
     public Vec? Pointer { get; set; }
 
     public double OpenNow { get; private set; } = 1;
+
+    /// <summary>
+    /// Torso lean in degrees (positive = towards our right), around the hips: the whole cat follows its paws
+    /// a little when they reach far, so the legs don't have to stretch.
+    /// </summary>
+    public double Lean { get; private set; }
     public double Breath { get; private set; }
     public double TailPhase { get; private set; }
     public double[] WhiskerPhases { get; }
@@ -424,6 +430,10 @@ public sealed class CatSimulation
 
         PawL.Update(dt, PawL.Held || (MouseMode && _mouseDown));
         PawR.Update(dt, PawR.Held);
+
+        var reach = PawL.X - PawL.Rest.X + (PawR.X - PawR.Rest.X);
+        var lean = Rig.Current.Cover > 0.05 ? 0 : Math.Clamp(reach * 0.035, -4, 4);
+        Lean = Easing.Approach(Lean, lean, dt, 6);
     }
 
     private void ExpireLitKeys()

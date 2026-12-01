@@ -207,7 +207,7 @@ public partial class CatWindow : Window
     {
         var sim = Scene.Simulation;
         var at = Scene.ToScene(e.GetPosition(Scene));
-        var part = PlayEnabled ? CatHitTest.Classify(at.X, at.Y, sim.Rig.Current) : CatPart.None;
+        var part = PlayEnabled ? CatHitTest.Classify(at.X, at.Y, sim.Rig.Current, sim.Lean) : CatPart.None;
         switch (part)
         {
             case CatPart.Nose:

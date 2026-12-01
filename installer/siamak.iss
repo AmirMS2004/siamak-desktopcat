@@ -4,7 +4,7 @@
 ; Per-user install: no admin rights, goes to %LocalAppData%\Programs\Siamak.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 [Setup]

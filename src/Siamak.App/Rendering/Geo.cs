@@ -79,6 +79,124 @@ internal static class Geo
     public static readonly Brush BlushBrush = Brand.Solid(Brand.Blush);
     public static readonly Brush SmokeBrush = Brand.Solid(Brand.Smoke);
 
+    // ---------------------------------------------------------------- v1.1: one body, soft fur
+
+    /// <summary>
+    /// The torso as one shape: body, a neck under the head and rounded shoulders, so the head, chest and front
+    /// legs read as one animal instead of a ball on a cone.
+    /// </summary>
+    public static readonly Geometry Torso = Freeze(new CombinedGeometry(GeometryCombineMode.Union, BrandGeometry.Body,
+        new CombinedGeometry(GeometryCombineMode.Union, new EllipseGeometry(new System.Windows.Point(240, 212), 54, 25),
+            new CombinedGeometry(GeometryCombineMode.Union,
+                new EllipseGeometry(new System.Windows.Point(205, 254), 27, 33),
+                new EllipseGeometry(new System.Windows.Point(275, 254), 27, 33)))).GetFlattenedPathGeometry(0.4, ToleranceType.Absolute));
+
+    /// <summary>Cheap clip for the collar: the neck, so the collar's ends tuck behind it.</summary>
+    public static readonly Geometry NeckClip = Freeze(new EllipseGeometry(new System.Windows.Point(240, 224), 55, 30));
+
+    // fur-edged outlines (built once; drawing them costs the same as a smooth shape)
+    public static readonly Geometry TorsoFur = FurEdge(Torso, spacing: 13, amp: 4.2, seed: 1);
+    public static readonly Geometry HeadFur = FurEdge(BrandGeometry.Head, spacing: 12, amp: 2.6, seed: 2);
+    public static readonly Geometry HaunchLFur = FurEdge(BrandGeometry.HaunchL, spacing: 12, amp: 3.2, seed: 3);
+    public static readonly Geometry HaunchRFur = FurEdge(BrandGeometry.HaunchR, spacing: 12, amp: 3.2, seed: 4);
+
+    // rim light: the same fur shape, a touch larger, filled behind it (a fill is far cheaper than a stroke)
+    public static readonly Geometry TorsoRim = Scaled(TorsoFur, 1.014, 1.008, 240, 330);
+    public static readonly Geometry HeadRim = Scaled(HeadFur, 1.018, 1.016, 240, 160);
+
+    private static Geometry Scaled(Geometry g, double sx, double sy, double cx, double cy)
+    {
+        var s = new GeometryGroup { Children = { g }, Transform = new ScaleTransform(sx, sy, cx, cy) };
+        s.Freeze();
+        return s;
+    }
+
+    /// <summary>
+    /// Replaces a smooth outline with soft tufts: the edge is resampled every <paramref name="spacing"/> units and
+    /// each piece bulges outward by about <paramref name="amp"/> units, leaning a little downward like fur.
+    /// Tufts stay above ~5 units so they don't shimmer at the real size (0.54 px per unit).
+    /// </summary>
+    private static Geometry FurEdge(Geometry shape, double spacing, double amp, int seed)
+    {
+        var flat = shape.GetFlattenedPathGeometry(0.3, ToleranceType.Absolute);
+        var result = new StreamGeometry { FillRule = FillRule.Nonzero };
+        using (var c = result.Open())
+        {
+            foreach (var fig in flat.Figures)
+            {
+                var pts = new List<System.Windows.Point> { fig.StartPoint };
+                foreach (var seg in fig.Segments)
+                    switch (seg)
+                    {
+                        case PolyLineSegment pl: pts.AddRange(pl.Points); break;
+                        case LineSegment l: pts.Add(l.Point); break;
+                    }
+                if (pts.Count < 3) continue;
+
+                // resample at even spacing along the outline
+                var even = new List<System.Windows.Point> { pts[0] };
+                var cur = pts[0];
+                var need = spacing;
+                for (var i = 1; i <= pts.Count; i++)
+                {
+                    var next = pts[i % pts.Count];
+                    var left = (next - cur).Length;
+                    while (left >= need)
+                    {
+                        var dir = next - cur;
+                        dir.Normalize();
+                        cur += dir * need;
+                        even.Add(cur);
+                        left -= need;
+                        need = spacing;
+                    }
+                    need -= left;
+                    cur = next;
+                }
+                if ((even[^1] - even[0]).Length < spacing * 0.5) even.RemoveAt(even.Count - 1);
+                if (even.Count < 4) continue;
+
+                double area = 0;
+                for (var i = 0; i < even.Count; i++)
+                {
+                    var p = even[i];
+                    var q = even[(i + 1) % even.Count];
+                    area += p.X * q.Y - q.X * p.Y;
+                }
+                var cw = area > 0;
+
+                c.BeginFigure(even[0], true, true);
+                for (var i = 0; i < even.Count; i++)
+                {
+                    var a = even[i];
+                    var b = even[(i + 1) % even.Count];
+                    var d = b - a;
+                    if (d.Length < 1e-6) continue;
+                    d.Normalize();
+                    var n = cw ? new System.Windows.Vector(d.Y, -d.X) : new System.Windows.Vector(-d.Y, d.X);
+                    var k = 0.75 + 0.5 * Hash(i, seed);                 // uneven, like real fur
+                    var mid = a + (b - a) / 2;
+                    var ctrl = mid + n * (amp * k) + new System.Windows.Vector(0, amp * 0.35);
+                    c.QuadraticBezierTo(ctrl, b, true, true);
+                }
+            }
+        }
+        result.Freeze();
+        return result;
+    }
+
+    private static double Hash(int i, int seed)
+    {
+        var x = Math.Sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+        return x - Math.Floor(x);
+    }
+
+    private static Geometry Freeze(Geometry g)
+    {
+        g.Freeze();
+        return g;
+    }
+
     /// <summary>Six small fur tufts falling over the collar's lower edge.</summary>
     private static Geometry BuildCollarTufts()
     {

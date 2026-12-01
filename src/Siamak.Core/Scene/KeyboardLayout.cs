@@ -11,7 +11,8 @@ public sealed record KeyCap(string Id, string Label, KeyKind Kind, double Cx, do
 /// </summary>
 public static class KeyboardLayout
 {
-    public const double CenterX = 256, Top = 322, Bottom = 394, Width = 246, TopScale = 0.84;
+    // v1.1: closer to a rectangle (gentler perspective) and a little smaller, so far keys are within reach
+    public const double CenterX = 256, Top = 320, Bottom = 388, Width = 232, TopScale = 0.93, RowPitch = 13.6;
     public const double Unit = Width / 15;
 
     // Rows from the cat's side to the viewer's side; each key: id, width in units, kind, label.
@@ -39,7 +40,7 @@ public static class KeyboardLayout
         var keys = new List<KeyCap>();
         for (var r = 0; r < Rows.Length; r++)
         {
-            var yc = Top + 7 + r * 14.2;
+            var yc = Top + 7 + r * RowPitch;
             var s = ScaleAt(yc);
             var h = 12 * s;
             var c = -Width / 2;

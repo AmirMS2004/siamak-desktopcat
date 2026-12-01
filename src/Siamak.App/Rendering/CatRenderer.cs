@@ -23,6 +23,9 @@ internal sealed class CatRenderer
     private readonly Brush _paw, _tail, _caseTop, _caseLip, _mouseBody, _mouseLip, _mouseTop, _highlight, _highlightSoft;
     private readonly Pen _caseOutline;
     private readonly KeyboardLook _look;
+    private readonly Pen _armEdge;          // v1.1: limb edges
+    private readonly Brush _rim;            // v1.1: soft rim light
+    private readonly Brush _chinShade;
     private readonly Brush _fur, _base, _earIn, _iris, _collar, _bell, _pupil, _white95, _white55, _pad, _nose, _noseShine;
     private readonly Brush _mouthHole = Brand.Solid(Brand.Hex("#3A1C27")), _tongue = Brand.Solid(Brand.Hex("#E68C9C"));
     private readonly Pen _eyeLine, _lash, _lidShadow, _closedEye, _whisker, _mouth, _tuftLine, _haunchLine, _chestLine, _edge;
@@ -40,6 +43,12 @@ internal sealed class CatRenderer
 
         _fur = Brand.Fur(light, @base, shade);
         _paw = coat.Paw is { } pawHex ? Brand.Solid(Brand.Hex(pawHex)) : _fur;
+        // a thin lighter rim keeps a dark cat readable on a dark desktop; a light cat gets a soft darker edge
+        // just a touch lighter than the fur: reads as soft fur on a light desktop and still separates the cat
+        // from a dark one, without becoming a drawn outline
+        _rim = coat.Dark ? Brand.Solid(light, 0.9) : Brand.Solid(shade, 0.3);
+        _armEdge = coat.Dark ? Brand.Line(Brand.Hex(ColorMath.Lighten(coat.Light, 0.08)), 1.4, 0.45) : Brand.Line(shade, 1.2, 0.4);
+        _chinShade = Brand.Solid(shade, coat.Dark ? 0.55 : 0.3);
         _tail = coat.Pattern == CoatPattern.Points && coat.Mark is { } tipHex ? Brand.Solid(Brand.Hex(tipHex)) : _fur;
 
         _caseTop = Brand.Solid(Brand.Hex(_look.Case));
@@ -104,8 +113,12 @@ internal sealed class CatRenderer
         var t = sim.Time;
         var br = sim.Breath;
 
+        // the torso leans a little towards far-reaching paws (around the hips); keyboard and mouse stay put
+        var lean = new RotateTransform(sim.Lean, SceneLayout.BreathPivot.X, SceneLayout.BreathPivot.Y);
+        dc.PushTransform(lean);
         DrawTail(dc, p, sim.TailPhase);
         DrawBody(dc, br);
+        dc.Pop();
         DrawKeyboard(dc, sim.LitKeys);
         DrawMouse(dc, sim);
 
@@ -114,19 +127,22 @@ internal sealed class CatRenderer
         var hy = p.Hy - 2.2 * br + purr;
         var cover = p.Cover;
 
-        if (cover <= 0.001) DrawArms(dc, sim, p, hx, hy, high: false);
+        if (cover <= 0.001) DrawArms(dc, sim, p, hx, hy, high: false, lean);
 
         var head = new TransformGroup();
         head.Children.Add(new RotateTransform(p.Tilt, SceneLayout.HeadPivot.X, SceneLayout.HeadPivot.Y));
         head.Children.Add(new TranslateTransform(hx, hy));
+        head.Children.Add(lean);
         dc.PushTransform(head);
         DrawEars(dc, p);
         DrawHeadShape(dc, p);
         DrawFace(dc, sim, p, t);
         dc.Pop();
 
+        dc.PushTransform(lean);
         DrawBell(dc, sim.Rig.Bell);
-        if (cover > 0.001) DrawArms(dc, sim, p, hx, hy, high: true);
+        dc.Pop();
+        if (cover > 0.001) DrawArms(dc, sim, p, hx, hy, high: true, lean);
         DrawZzz(dc, p.Zzz, t);
         DrawBubbles(dc, sim, pixelsPerUnit);
     }
@@ -220,21 +236,25 @@ internal sealed class CatRenderer
     private void DrawBody(DrawingContext dc, double br)
     {
         var bp = SceneLayout.BreathPivot;
-        dc.PushTransform(new ScaleTransform(1 + 0.008 * br, 1 + 0.016 * br, bp.X, bp.Y));
+        // breathing lifts the chest a little; a pure move (not a scale) lets WPF reuse the drawn shapes
+        dc.PushTransform(new TranslateTransform(0, -1.6 * br));
 
-        dc.DrawGeometry(_fur, null, BrandGeometry.Body);
+        // one soft-edged torso (body + neck + shoulders), rim light first so only its outer half shows
+        dc.DrawGeometry(_rim, null, Geo.TorsoRim);
+        dc.DrawGeometry(_fur, null, Geo.TorsoFur);
         DrawPattern(dc, body: true);
-        dc.DrawGeometry(_fur, null, BrandGeometry.HaunchL);
-        dc.DrawGeometry(_fur, null, BrandGeometry.HaunchR);
+        dc.DrawGeometry(_fur, null, Geo.HaunchLFur);
+        dc.DrawGeometry(_fur, null, Geo.HaunchRFur);
         dc.DrawGeometry(null, _haunchLine, Geo.HaunchLines);
         dc.DrawGeometry(null, _chestLine, Geo.ChestLines);
 
-        // the collar wraps behind the neck: clipped to the body
-        dc.PushClip(BrandGeometry.Body);
+        // the collar wraps behind the neck: clipped to the torso; the chin casts a soft shade on it
+        dc.PushClip(Geo.NeckClip);
         dc.DrawGeometry(_collar, null, BrandGeometry.Collar);
         dc.DrawGeometry(null, _stitch, Geo.Stitch);
         dc.DrawGeometry(null, _collarEdge, Geo.CollarEdge);
         dc.DrawGeometry(_fur, null, Geo.CollarTufts);
+        dc.DrawEllipse(_chinShade, null, new Point(240, 222), 50, 9);
         dc.Pop();
 
         dc.Pop();
@@ -322,10 +342,12 @@ internal sealed class CatRenderer
 
     // ---------------------------------------------------------------- arms and paws
 
-    private void DrawArms(DrawingContext dc, CatSimulation sim, CatParams p, double hx, double hy, bool high)
+    private void DrawArms(DrawingContext dc, CatSimulation sim, CatParams p, double hx, double hy, bool high, RotateTransform lean)
     {
-        DrawArm(dc, sim.PawL, SceneLayout.ShoulderL, SceneLayout.EyeL, -1, 0, p, hx, hy, high);
-        DrawArm(dc, sim.PawR, SceneLayout.ShoulderR, SceneLayout.EyeR, 1, 0.14, p, hx, hy, high);
+        // shoulders ride on the leaning torso; paws stay where they press
+        Vec Lean(Vec v) { var q = lean.Transform(new Point(v.X, v.Y)); return new Vec(q.X, q.Y); }
+        DrawArm(dc, sim.PawL, Lean(SceneLayout.ShoulderL), Lean(SceneLayout.EyeL), -1, 0, p, hx, hy, high);
+        DrawArm(dc, sim.PawR, Lean(SceneLayout.ShoulderR), Lean(SceneLayout.EyeR), 1, 0.14, p, hx, hy, high);
     }
 
     private void DrawArm(DrawingContext dc, Paw paw, Vec sh, Vec eye, int side, double delay,
@@ -351,7 +373,16 @@ internal sealed class CatRenderer
             back = Clamp((c - 0.4) / 0.4);                    // back of the paw, toes up
         }
 
-        var tube = Shapes.ArmTube(sh, new Vec(ex, ey), new Vec(px, py));
+        Vec[] tube;
+        if (high)
+            tube = Shapes.ArmTube(sh, new Vec(ex, ey), new Vec(px, py));
+        else
+        {
+            // v1.1 rig: sliding shoulder, bending elbow, depth instead of stretch
+            var pose = ArmRig.Solve(sh, new Vec(px, py), side);
+            tube = Shapes.ArmTube(pose.Shoulder, pose.Elbow, pose.Wrist, pose.ShoulderWidth, pose.ElbowWidth, pose.WristWidth);
+            sc = pose.PawScale;
+        }
         var g = new StreamGeometry();
         using (var ctx = g.Open())
         {
@@ -361,15 +392,38 @@ internal sealed class CatRenderer
             ctx.QuadraticBezierTo(P(tube[4]), P(tube[5]), true, true);
         }
         g.Freeze();
-        dc.DrawGeometry(_fur, high ? _edge : null, g);
+        if (high)
+            dc.DrawGeometry(_fur, _edge, g);
+        else
+        {
+            // the leg grows out of a round shoulder, and only its outer contour is drawn: the inner side
+            // melts into the chest, so it reads as a leg in front of the body, not a sleeve stuck on it
+            var shoulderEnd = new Point((tube[0].X + tube[5].X) / 2, (tube[0].Y + tube[5].Y) / 2);
+            var r = ((tube[0].X - tube[5].X) * (tube[0].X - tube[5].X) + (tube[0].Y - tube[5].Y) * (tube[0].Y - tube[5].Y));
+            r = Math.Sqrt(r) / 2;
+            dc.DrawEllipse(_fur, null, shoulderEnd, r, r);
+            dc.DrawGeometry(_fur, null, g);
+            var (a, b, c) = side < 0 ? (tube[0], tube[1], tube[2]) : (tube[5], tube[4], tube[3]);
+            var outer = new StreamGeometry();
+            using (var oc = outer.Open())
+            {
+                // start a little below the shoulder so the contour fades in from the chest
+                var start = new Point(a.X + (b.X - a.X) * 0.35, a.Y + (b.Y - a.Y) * 0.35);
+                oc.BeginFigure(start, false, false);
+                oc.QuadraticBezierTo(P(b), P(c), true, true);
+            }
+            outer.Freeze();
+            dc.DrawGeometry(null, _armEdge, outer);
+        }
 
         var pt = new TransformGroup();
         pt.Children.Add(new ScaleTransform(sc, sc * (1 - 0.08 * paw.Press) * (1 + 0.14 * back)));
         pt.Children.Add(new RotateTransform(rot));
         pt.Children.Add(new TranslateTransform(px, py));
+        if (!high) dc.DrawGeometry(Geo.Shadow18, null, Placed(new EllipseGeometry(new Point(0, 9), 14, 3.5), pt));
+        // filled in scene space so the fur gradient matches the leg (not the gradient's light corner)
+        dc.DrawGeometry(_paw, high ? _edge : _armEdge, Placed(Geo.Paw, pt)); // the paw keeps a soft edge on the keys
         dc.PushTransform(pt);
-        if (!high) dc.DrawEllipse(Geo.Shadow18, null, new Point(0, 9), 14, 3.5);
-        dc.DrawGeometry(_paw, high ? _edge : null, Geo.Paw);
         if (back < 1)
         {
             dc.PushOpacity(1 - back);
@@ -378,9 +432,13 @@ internal sealed class CatRenderer
         }
         if (back > 0)
         {
+            dc.Pop();
             dc.PushOpacity(back);
             foreach (var (x, y) in new[] { (-10.0, -8.0), (-3.6, -11.5), (3.6, -11.5), (10.0, -8.0) })
-                dc.DrawEllipse(_paw, _toeBack, new Point(x, y), 4.6, 5.2);
+                dc.DrawGeometry(_paw, null, Placed(new EllipseGeometry(new Point(x, y), 4.6, 5.2), pt));
+            dc.PushTransform(pt);
+            foreach (var (x, y) in new[] { (-10.0, -8.0), (-3.6, -11.5), (3.6, -11.5), (10.0, -8.0) })
+                dc.DrawEllipse(null, _toeBack, new Point(x, y), 4.6, 5.2);
             dc.DrawGeometry(null, _knuckle, Geo.Knuckles);
             dc.DrawGeometry(null, _toeShine, Geo.ToeShine);
             dc.Pop();
@@ -402,8 +460,8 @@ internal sealed class CatRenderer
             t.Children.Add(new ScaleTransform(-sg, p.Flat));
             t.Children.Add(new RotateTransform(sg * ang + p.LookX * 7 + extra));
             t.Children.Add(new TranslateTransform(pivot.X - p.LookX * 1.5, pivot.Y));
+            dc.DrawGeometry(_fur, null, Placed(Geo.Ear, t)); // scene-space fill: same shade as the head
             dc.PushTransform(t);
-            dc.DrawGeometry(_fur, null, Geo.Ear);
             // calico: one orange ear; points: dark ears
             if (_coat.Pattern == CoatPattern.Calico && sg < 0 && _coat.Mark is { } m1)
                 dc.DrawGeometry(Brand.Solid(Brand.Hex(m1), 0.95), null, Geo.Ear);
@@ -418,7 +476,8 @@ internal sealed class CatRenderer
     private void DrawHeadShape(DrawingContext dc, CatParams p)
     {
         dc.PushTransform(new TranslateTransform(p.LookX * 2.5, p.LookY * 1.5));
-        dc.DrawGeometry(_fur, null, BrandGeometry.Head);
+        dc.DrawGeometry(_rim, null, Geo.HeadRim);
+        dc.DrawGeometry(_fur, null, Geo.HeadFur);
         DrawPattern(dc, body: false);
         dc.DrawGeometry(null, _chestLine, Geo.CheekLines);
         dc.Pop();
@@ -633,6 +692,14 @@ internal sealed class CatRenderer
     // ---------------------------------------------------------------- helpers
 
     private static Point P(Vec v) => new(v.X, v.Y);
+
+    /// <summary>The geometry moved by <paramref name="t"/>, so brushes keep sampling in scene space.</summary>
+    private static Geometry Placed(Geometry g, Transform t)
+    {
+        var placed = new GeometryGroup { Children = { g }, Transform = t };
+        placed.Freeze();
+        return placed;
+    }
 
     private (Color Top, Color Skirt, Color Ink) KeyColours(KeyKind kind) => kind switch
     {
