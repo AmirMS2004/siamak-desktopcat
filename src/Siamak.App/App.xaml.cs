@@ -44,6 +44,12 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (e.Args is ["--render-social", var socialFile])
+        {
+            PoseRenderer.RenderSocial(socialFile);
+            Shutdown();
+            return;
+        }
 
         if (e.Args is ["--export-icon", var iconPath])
         {

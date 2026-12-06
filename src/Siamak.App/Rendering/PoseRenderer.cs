@@ -66,6 +66,61 @@ internal static class PoseRenderer
         Save(Grid(motion, 6, Light), Path.Combine(folder, "motion.png"));
     }
 
+    /// <summary>The GitHub social preview, 1280 × 640: name and tagline on the left, Siamak typing on the right.</summary>
+    public static void RenderSocial(string file)
+    {
+        const int W = 1280, H = 640;
+        var sim = new CatSimulation(seed: 4);
+        sim.Update(Dt);
+        for (var t = 0.0; t < 1.2; t += Dt) sim.Update(Dt);
+        sim.KeyDown("S", "س");
+        for (var t = 0.0; t < 0.35; t += Dt) sim.Update(Dt);
+
+        var dpi = 1.0;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Brand.Cream), null, new Rect(0, 0, W, H));
+            // a soft night-coloured disc behind the cat keeps the black fur readable on cream
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x14, Brand.Night.R, Brand.Night.G, Brand.Night.B)), null, new Point(950, 330), 300, 300);
+
+            const double scale = 1.62;
+            var box = SceneLayout.ViewBox;
+            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, 950 - (box.X + box.W / 2) * scale, 8 - box.Y * scale));
+            new CatRenderer(Coat.Siamak).Draw(dc, sim, scale);
+            dc.Pop();
+
+            Text(dc, "Siamak", "Segoe UI Black", FontWeights.Black, 116, Brand.Night, 80, 150, dpi);
+            Text(dc, "سیامک", "Vazirmatn", FontWeights.Bold, 60, Brand.TurquoiseDark, 84, 290, dpi, rtl: true);
+            Text(dc, "A desktop cat that types along with you.", "Segoe UI Semibold", FontWeights.SemiBold, 32, Brand.Night, 82, 390, dpi);
+            Text(dc, "گربه‌ای روی دسکتاپ که همراه شما تایپ می‌کند.", "Vazirmatn", FontWeights.Medium, 27, Brand.Fur2, 84, 440, dpi, rtl: true);
+
+            var x = 82.0;
+            foreach (var chip in new[] { "Windows", "C# · WPF", "No network", "MIT" })
+            {
+                var ft = Make(chip, "Consolas", FontWeights.Bold, 21, Brand.Cream, dpi);
+                var rect = new Rect(x, 524, ft.Width + 32, 42);
+                dc.DrawRoundedRectangle(new SolidColorBrush(chip == "No network" ? Brand.TurquoiseDark : Brand.Night), null, rect, 21, 21);
+                dc.DrawText(ft, new Point(x + 16, 524 + (42 - ft.Height) / 2));
+                x += rect.Width + 12;
+            }
+        }
+        var bmp = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        Save(bmp, file);
+    }
+
+    private static FormattedText Make(string s, string family, FontWeight weight, double size, Color color, double dpi, bool rtl = false) =>
+        new(s, System.Globalization.CultureInfo.InvariantCulture, rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            new Typeface(new FontFamily(family), FontStyles.Normal, weight, FontStretches.Normal), size, new SolidColorBrush(color), dpi);
+
+    /// <summary>Draws text whose left edge is at x and top at y (right-to-left text too).</summary>
+    private static void Text(DrawingContext dc, string s, string family, FontWeight weight, double size, Color color, double x, double y, double dpi, bool rtl = false)
+    {
+        var ft = Make(s, family, weight, size, color, dpi, rtl);
+        dc.DrawText(ft, new Point(rtl ? x + ft.WidthIncludingTrailingWhitespace : x, y));
+    }
+
     private static void MoveMouse(CatSimulation s)
     {
         for (var i = 0; i < 40; i++) { s.MouseMoved(i * 3, 0); s.Update(Dt); }
